@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { LayoutGrid, Users, Dumbbell, UserCheck, Receipt } from 'lucide-vue-next';
+import {
+    LayoutGrid,
+    Users,
+    Dumbbell,
+    UserCheck,
+    Receipt,
+} from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavMain from '@/components/NavMain.vue';
@@ -54,10 +60,11 @@ const filteredNavItems = computed(() => {
         return mainNavItems;
     }
     // Staff can only see Check-In, Pelanggan, and Riwayat Pembelian
-    return mainNavItems.filter(item => 
-        item.title === 'Check-In' || 
-        item.title === 'Pelanggan' || 
-        item.title === 'Riwayat Pembelian'
+    return mainNavItems.filter(
+        (item) =>
+            item.title === 'Check-In' ||
+            item.title === 'Pelanggan' ||
+            item.title === 'Riwayat Pembelian',
     );
 });
 </script>

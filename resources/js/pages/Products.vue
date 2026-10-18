@@ -1,30 +1,30 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import { Head, usePage, router } from '@inertiajs/vue3';
-import { 
-    Dumbbell, 
-    Search, 
-    Plus, 
-    Edit2, 
-    Trash2, 
-    Check, 
-    AlertCircle, 
-    DollarSign, 
-    Package, 
-    Folder, 
-    CheckCircle2, 
+import {
+    Dumbbell,
+    Search,
+    Plus,
+    Edit2,
+    Trash2,
+    Check,
+    AlertCircle,
+    DollarSign,
+    Package,
+    Folder,
+    CheckCircle2,
     XCircle,
-    ShoppingBag
+    ShoppingBag,
 } from 'lucide-vue-next';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { 
-    Dialog, 
-    DialogContent, 
-    DialogHeader, 
-    DialogTitle, 
-    DialogFooter 
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogFooter,
 } from '@/components/ui/dialog';
 import { toast } from 'vue-sonner';
 import { getCsrfToken } from '@/lib/utils';
@@ -78,7 +78,7 @@ const form = ref({
     type: 'membership', // default
     price: 0,
     stock: 0,
-    is_active: true
+    is_active: true,
 });
 
 const formErrors = ref({
@@ -86,14 +86,14 @@ const formErrors = ref({
     name: '',
     type: '',
     price: '',
-    stock: ''
+    stock: '',
 });
 
 const formatRupiah = (value: number) => {
     return new Intl.NumberFormat('id-ID', {
         style: 'currency',
         currency: 'IDR',
-        minimumFractionDigits: 0
+        minimumFractionDigits: 0,
     }).format(value);
 };
 
@@ -102,7 +102,7 @@ const fetchData = async () => {
     try {
         // Fetch products list
         const prodRes = await fetch('/api/products', {
-            headers: { 'Accept': 'application/json' }
+            headers: { Accept: 'application/json' },
         });
         const prodData = await prodRes.json();
         if (prodData.success) {
@@ -111,7 +111,7 @@ const fetchData = async () => {
 
         // Fetch categories list
         const catRes = await fetch('/api/product-categories', {
-            headers: { 'Accept': 'application/json' }
+            headers: { Accept: 'application/json' },
         });
         const catData = await catRes.json();
         if (catData.success) {
@@ -119,7 +119,9 @@ const fetchData = async () => {
         }
     } catch (error) {
         console.error('Failed to fetch product data', error);
-        toast.error('Gagal mengambil data produk/kategori. Pastikan Anda masuk sebagai Admin.');
+        toast.error(
+            'Gagal mengambil data produk/kategori. Pastikan Anda masuk sebagai Admin.',
+        );
     } finally {
         isLoading.value = false;
     }
@@ -137,10 +139,11 @@ onMounted(() => {
 const filteredProducts = computed(() => {
     if (!searchQuery.value) return products.value;
     const query = searchQuery.value.toLowerCase();
-    return products.value.filter(p => 
-        p.name.toLowerCase().includes(query) ||
-        p.type.toLowerCase().includes(query) ||
-        p.category?.name?.toLowerCase().includes(query)
+    return products.value.filter(
+        (p) =>
+            p.name.toLowerCase().includes(query) ||
+            p.type.toLowerCase().includes(query) ||
+            p.category?.name?.toLowerCase().includes(query),
     );
 });
 
@@ -152,9 +155,15 @@ const openAddDialog = () => {
         type: 'Membership',
         price: 0,
         stock: 9999, // default large stock for membership
-        is_active: true
+        is_active: true,
     };
-    formErrors.value = { category_id: '', name: '', type: '', price: '', stock: '' };
+    formErrors.value = {
+        category_id: '',
+        name: '',
+        type: '',
+        price: '',
+        stock: '',
+    };
     isAddEditOpen.value = true;
 };
 
@@ -166,9 +175,15 @@ const openEditDialog = (product: Product) => {
         type: product.type,
         price: product.price,
         stock: product.stock,
-        is_active: product.is_active
+        is_active: product.is_active,
     };
-    formErrors.value = { category_id: '', name: '', type: '', price: '', stock: '' };
+    formErrors.value = {
+        category_id: '',
+        name: '',
+        type: '',
+        price: '',
+        stock: '',
+    };
     isAddEditOpen.value = true;
 };
 
@@ -189,12 +204,30 @@ const handleTypeChange = () => {
 
 const handleSaveProduct = async () => {
     let hasError = false;
-    formErrors.value = { category_id: '', name: '', type: '', price: '', stock: '' };
+    formErrors.value = {
+        category_id: '',
+        name: '',
+        type: '',
+        price: '',
+        stock: '',
+    };
 
-    if (!form.value.category_id) { formErrors.value.category_id = 'Kategori wajib dipilih'; hasError = true; }
-    if (!form.value.name) { formErrors.value.name = 'Nama produk wajib diisi'; hasError = true; }
-    if (form.value.price <= 0) { formErrors.value.price = 'Harga harus lebih besar dari 0'; hasError = true; }
-    if (form.value.stock < 0) { formErrors.value.stock = 'Stok tidak boleh negatif'; hasError = true; }
+    if (!form.value.category_id) {
+        formErrors.value.category_id = 'Kategori wajib dipilih';
+        hasError = true;
+    }
+    if (!form.value.name) {
+        formErrors.value.name = 'Nama produk wajib diisi';
+        hasError = true;
+    }
+    if (form.value.price <= 0) {
+        formErrors.value.price = 'Harga harus lebih besar dari 0';
+        hasError = true;
+    }
+    if (form.value.stock < 0) {
+        formErrors.value.stock = 'Stok tidak boleh negatif';
+        hasError = true;
+    }
 
     if (hasError) return;
 
@@ -205,30 +238,54 @@ const handleSaveProduct = async () => {
     try {
         const res = await fetch(url, {
             method,
-            headers: { 
-                'Accept': 'application/json',
+            headers: {
+                Accept: 'application/json',
                 'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': getCsrfToken()
+                'X-CSRF-TOKEN': getCsrfToken(),
             },
-            body: JSON.stringify(form.value)
+            body: JSON.stringify(form.value),
         });
         const result = await res.json();
-        
+
         if (result.success) {
-            toast.success(isEdit ? 'Produk berhasil diperbarui!' : 'Produk baru berhasil ditambahkan!');
+            toast.success(
+                isEdit
+                    ? 'Produk berhasil diperbarui!'
+                    : 'Produk baru berhasil ditambahkan!',
+            );
             isAddEditOpen.value = false;
             fetchData();
         } else {
             toast.error(result.message || 'Gagal menyimpan data');
             if (result.errors) {
                 if (typeof result.errors === 'object') {
-                    if (result.errors.name) formErrors.value.name = Array.isArray(result.errors.name) ? result.errors.name[0] : result.errors.name;
-                    if (result.errors.price) formErrors.value.price = Array.isArray(result.errors.price) ? result.errors.price[0] : result.errors.price;
-                    if (result.errors.stock) formErrors.value.stock = Array.isArray(result.errors.stock) ? result.errors.stock[0] : result.errors.stock;
+                    if (result.errors.name)
+                        formErrors.value.name = Array.isArray(
+                            result.errors.name,
+                        )
+                            ? result.errors.name[0]
+                            : result.errors.name;
+                    if (result.errors.price)
+                        formErrors.value.price = Array.isArray(
+                            result.errors.price,
+                        )
+                            ? result.errors.price[0]
+                            : result.errors.price;
+                    if (result.errors.stock)
+                        formErrors.value.stock = Array.isArray(
+                            result.errors.stock,
+                        )
+                            ? result.errors.stock[0]
+                            : result.errors.stock;
                 } else if (typeof result.errors === 'string') {
-                    if (result.errors.toLowerCase().includes('name')) formErrors.value.name = result.errors;
+                    if (result.errors.toLowerCase().includes('name'))
+                        formErrors.value.name = result.errors;
                 }
-            } else if (result.message && (result.message.includes('unique') || result.message.includes('exists'))) {
+            } else if (
+                result.message &&
+                (result.message.includes('unique') ||
+                    result.message.includes('exists'))
+            ) {
                 formErrors.value.name = 'Nama produk/paket sudah ada di sistem';
             }
         }
@@ -244,14 +301,16 @@ const handleDeleteProduct = async () => {
     try {
         const res = await fetch(`/api/products/${selectedProduct.value.id}`, {
             method: 'DELETE',
-            headers: { 
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': getCsrfToken()
-            }
+            headers: {
+                Accept: 'application/json',
+                'X-CSRF-TOKEN': getCsrfToken(),
+            },
         });
         const result = await res.json();
         if (result.success) {
-            toast.success('Status keaktifan produk berhasil diubah menjadi Non-aktif!');
+            toast.success(
+                'Status keaktifan produk berhasil diubah menjadi Non-aktif!',
+            );
             isDeleteOpen.value = false;
             fetchData();
         } else {
@@ -269,88 +328,138 @@ const handleDeleteProduct = async () => {
 
     <div class="flex flex-col gap-6 p-6">
         <!-- Top search and action bar -->
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-            <div class="relative flex-1 max-w-md">
-                <Search class="absolute left-3 top-2.5 w-4 h-4 text-muted-foreground" />
-                <input 
+        <div
+            class="flex flex-col items-stretch justify-between gap-4 sm:flex-row sm:items-center"
+        >
+            <div class="relative max-w-md flex-1">
+                <Search
+                    class="absolute top-2.5 left-3 h-4 w-4 text-muted-foreground"
+                />
+                <input
                     v-model="searchQuery"
-                    type="text" 
-                    placeholder="Cari paket membership atau produk..." 
-                    class="w-full pl-9 pr-4 py-2 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-sm focus:outline-none focus:border-[#a3e635] transition"
+                    type="text"
+                    placeholder="Cari paket membership atau produk..."
+                    class="w-full rounded-xl border border-zinc-200 bg-white py-2 pr-4 pl-9 text-sm transition focus:border-[#a3e635] focus:outline-none dark:border-zinc-800 dark:bg-zinc-950"
                 />
             </div>
-            <Button @click="openAddDialog" class="bg-[#a3e635] text-black hover:bg-[#8ecb2d] font-semibold flex items-center gap-2 rounded-xl transition">
-                <Plus class="w-4 h-4" />
+            <Button
+                @click="openAddDialog"
+                class="flex items-center gap-2 rounded-xl bg-[#a3e635] font-semibold text-black transition hover:bg-[#8ecb2d]"
+            >
+                <Plus class="h-4 w-4" />
                 Tambah Produk / Paket
             </Button>
         </div>
 
         <!-- Products Grid Layout -->
         <div v-if="isLoading" class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            <div v-for="i in 3" :key="i" class="h-48 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 animate-pulse"></div>
+            <div
+                v-for="i in 3"
+                :key="i"
+                class="h-48 animate-pulse rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
+            ></div>
         </div>
 
-        <div v-else-if="filteredProducts.length === 0" class="flex flex-col items-center justify-center py-20 text-center text-muted-foreground gap-3">
-            <Dumbbell class="w-12 h-12 opacity-30 text-[#a3e635]" />
+        <div
+            v-else-if="filteredProducts.length === 0"
+            class="flex flex-col items-center justify-center gap-3 py-20 text-center text-muted-foreground"
+        >
+            <Dumbbell class="h-12 w-12 text-[#a3e635] opacity-30" />
             <div>
-                <h3 class="font-semibold text-lg">Tidak Ada Produk</h3>
-                <p class="text-sm mt-0.5">Mulai tambahkan paket membership baru atau merchandise gym.</p>
+                <h3 class="text-lg font-semibold">Tidak Ada Produk</h3>
+                <p class="mt-0.5 text-sm">
+                    Mulai tambahkan paket membership baru atau merchandise gym.
+                </p>
             </div>
         </div>
 
         <!-- Dynamic Product Cards Grid -->
         <div v-else class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            <div 
-                v-for="product in filteredProducts" 
+            <div
+                v-for="product in filteredProducts"
                 :key="product.id"
-                class="relative flex flex-col justify-between p-6 rounded-xl border bg-white dark:bg-zinc-900 shadow-sm transition hover:scale-[1.01] hover:shadow-md group"
-                :class="product.is_active 
-                    ? 'border-zinc-200 dark:border-zinc-800 hover:border-[#a3e635]/40' 
-                    : 'border-red-200/55 dark:border-red-950/40 opacity-75'
+                class="group relative flex flex-col justify-between rounded-xl border bg-white p-6 shadow-sm transition hover:scale-[1.01] hover:shadow-md dark:bg-zinc-900"
+                :class="
+                    product.is_active
+                        ? 'border-zinc-200 hover:border-[#a3e635]/40 dark:border-zinc-800'
+                        : 'border-red-200/55 opacity-75 dark:border-red-950/40'
                 "
             >
                 <div>
                     <!-- Badge Header -->
                     <div class="flex items-center justify-between gap-2">
-                        <span 
-                            class="text-[10px] font-bold tracking-wider uppercase px-2.5 py-0.5 rounded-full"
-                            :class="product.type.toLowerCase() === 'membership' || product.type.toLowerCase() === 'insidentil'
-                                ? 'bg-[#a3e635]/15 text-[#a3e635] border border-[#a3e635]/25' 
-                                : 'bg-blue-500/10 text-blue-400 border border-blue-500/20'"
+                        <span
+                            class="rounded-full px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase"
+                            :class="
+                                product.type.toLowerCase() === 'membership' ||
+                                product.type.toLowerCase() === 'insidentil'
+                                    ? 'border border-[#a3e635]/25 bg-[#a3e635]/15 text-[#a3e635]'
+                                    : 'border border-blue-500/20 bg-blue-500/10 text-blue-400'
+                            "
                         >
-                            {{ product.type.toLowerCase() === 'membership' || product.type.toLowerCase() === 'insidentil' ? product.type : 'Retail Item (' + product.type + ')' }}
+                            {{
+                                product.type.toLowerCase() === 'membership' ||
+                                product.type.toLowerCase() === 'insidentil'
+                                    ? product.type
+                                    : 'Retail Item (' + product.type + ')'
+                            }}
                         </span>
-                        
+
                         <div class="flex items-center gap-1.5">
-                            <span 
-                                class="w-2 h-2 rounded-full" 
-                                :class="product.is_active ? 'bg-green-500' : 'bg-red-500'"
+                            <span
+                                class="h-2 w-2 rounded-full"
+                                :class="
+                                    product.is_active
+                                        ? 'bg-green-500'
+                                        : 'bg-red-500'
+                                "
                             ></span>
-                            <span class="text-xs text-muted-foreground font-medium">
+                            <span
+                                class="text-xs font-medium text-muted-foreground"
+                            >
                                 {{ product.is_active ? 'Aktif' : 'Non-aktif' }}
                             </span>
                         </div>
                     </div>
 
                     <!-- Title and Category -->
-                    <h3 class="mt-4 font-bold text-lg text-zinc-900 dark:text-zinc-100 group-hover:text-[#a3e635] transition">
+                    <h3
+                        class="mt-4 text-lg font-bold text-zinc-900 transition group-hover:text-[#a3e635] dark:text-zinc-100"
+                    >
                         {{ product.name }}
                     </h3>
-                    <p class="text-xs text-muted-foreground flex items-center gap-1 mt-1">
-                        <Folder class="w-3.5 h-3.5 text-zinc-400" />
+                    <p
+                        class="mt-1 flex items-center gap-1 text-xs text-muted-foreground"
+                    >
+                        <Folder class="h-3.5 w-3.5 text-zinc-400" />
                         {{ product.category?.name || 'Uncategorized' }}
                     </p>
 
                     <!-- Details description -->
-                    <div class="mt-6 flex items-baseline justify-between border-t border-zinc-100 dark:border-zinc-800 pt-4">
+                    <div
+                        class="mt-6 flex items-baseline justify-between border-t border-zinc-100 pt-4 dark:border-zinc-800"
+                    >
                         <div class="flex flex-col">
-                            <span class="text-xs text-muted-foreground">Harga</span>
-                            <span class="font-extrabold text-xl text-zinc-900 dark:text-zinc-50">{{ formatRupiah(product.price) }}</span>
+                            <span class="text-xs text-muted-foreground"
+                                >Harga</span
+                            >
+                            <span
+                                class="text-xl font-extrabold text-zinc-900 dark:text-zinc-50"
+                                >{{ formatRupiah(product.price) }}</span
+                            >
                         </div>
                         <div class="flex flex-col items-end">
-                            <span class="text-xs text-muted-foreground">Stok</span>
-                            <span class="font-semibold text-sm">
-                                {{ product.type.toLowerCase() === 'membership' || product.type.toLowerCase() === 'insidentil' ? '∞' : product.stock + ' Unit' }}
+                            <span class="text-xs text-muted-foreground"
+                                >Stok</span
+                            >
+                            <span class="text-sm font-semibold">
+                                {{
+                                    product.type.toLowerCase() ===
+                                        'membership' ||
+                                    product.type.toLowerCase() === 'insidentil'
+                                        ? '∞'
+                                        : product.stock + ' Unit'
+                                }}
                             </span>
                         </div>
                     </div>
@@ -358,23 +467,23 @@ const handleDeleteProduct = async () => {
 
                 <!-- Hover actions overlay / Bottom actions -->
                 <div class="mt-6 flex items-center justify-end gap-2">
-                    <Button 
-                        variant="outline" 
-                        size="sm" 
-                        class="rounded-lg border-zinc-200 dark:border-zinc-800 hover:text-[#a3e635] transition flex items-center gap-1 text-xs"
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        class="flex items-center gap-1 rounded-lg border-zinc-200 text-xs transition hover:text-[#a3e635] dark:border-zinc-800"
                         @click="openEditDialog(product)"
                     >
-                        <Edit2 class="w-3 h-3" />
+                        <Edit2 class="h-3 w-3" />
                         Edit
                     </Button>
-                    <Button 
+                    <Button
                         v-if="product.is_active"
-                        variant="outline" 
-                        size="sm" 
-                        class="rounded-lg border-red-200 dark:border-red-950 text-red-500 hover:bg-red-500/10 hover:text-red-500 transition flex items-center gap-1 text-xs"
+                        variant="outline"
+                        size="sm"
+                        class="flex items-center gap-1 rounded-lg border-red-200 text-xs text-red-500 transition hover:bg-red-500/10 hover:text-red-500 dark:border-red-950"
                         @click="openDeleteDialog(product)"
                     >
-                        <Trash2 class="w-3 h-3" />
+                        <Trash2 class="h-3 w-3" />
                         Non-aktifkan
                     </Button>
                 </div>
@@ -383,108 +492,200 @@ const handleDeleteProduct = async () => {
 
         <!-- Add/Edit Product Modal Dialog -->
         <Dialog v-model:open="isAddEditOpen">
-            <DialogContent class="sm:max-w-md bg-white dark:bg-zinc-950 rounded-2xl border border-zinc-200 dark:border-zinc-800">
+            <DialogContent
+                class="rounded-2xl border border-zinc-200 bg-white sm:max-w-md dark:border-zinc-800 dark:bg-zinc-950"
+            >
                 <DialogHeader>
-                    <DialogTitle>{{ form.id ? 'Perbarui Produk/Paket' : 'Tambah Produk/Paket Baru' }}</DialogTitle>
+                    <DialogTitle>{{
+                        form.id
+                            ? 'Perbarui Produk/Paket'
+                            : 'Tambah Produk/Paket Baru'
+                    }}</DialogTitle>
                 </DialogHeader>
 
                 <div class="space-y-4 py-2">
                     <!-- Name input -->
                     <div class="space-y-1">
-                        <Label for="name" class="text-sm">Nama Produk / Paket Gym</Label>
-                        <Input id="name" v-model="form.name" placeholder="Contoh: Member Bulanan Pro, Air Mineral 600ml" class="rounded-xl border-zinc-200 dark:border-zinc-800 focus-visible:ring-[#a3e635]" />
-                        <span v-if="formErrors.name" class="text-xs text-red-500">{{ formErrors.name }}</span>
+                        <Label for="name" class="text-sm"
+                            >Nama Produk / Paket Gym</Label
+                        >
+                        <Input
+                            id="name"
+                            v-model="form.name"
+                            placeholder="Contoh: Member Bulanan Pro, Air Mineral 600ml"
+                            class="rounded-xl border-zinc-200 focus-visible:ring-[#a3e635] dark:border-zinc-800"
+                        />
+                        <span
+                            v-if="formErrors.name"
+                            class="text-xs text-red-500"
+                            >{{ formErrors.name }}</span
+                        >
                     </div>
 
                     <!-- Grid Category & Type -->
                     <div class="grid grid-cols-2 gap-4">
                         <div class="space-y-1">
-                            <Label for="category_id" class="text-sm">Kategori</Label>
-                            <select 
-                                id="category_id" 
-                                v-model="form.category_id"
-                                class="w-full h-10 px-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-sm focus:outline-none focus:border-[#a3e635] transition"
+                            <Label for="category_id" class="text-sm"
+                                >Kategori</Label
                             >
-                                <option v-for="cat in categories" :key="cat.id" :value="cat.id">
+                            <select
+                                id="category_id"
+                                v-model="form.category_id"
+                                class="h-10 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-sm transition focus:border-[#a3e635] focus:outline-none dark:border-zinc-800 dark:bg-zinc-950"
+                            >
+                                <option
+                                    v-for="cat in categories"
+                                    :key="cat.id"
+                                    :value="cat.id"
+                                >
                                     {{ cat.name }}
                                 </option>
                             </select>
-                            <span v-if="formErrors.category_id" class="text-xs text-red-500">{{ formErrors.category_id }}</span>
+                            <span
+                                v-if="formErrors.category_id"
+                                class="text-xs text-red-500"
+                                >{{ formErrors.category_id }}</span
+                            >
                         </div>
-                        
+
                         <div class="space-y-1">
-                            <Label for="type" class="text-sm">Tipe Produk</Label>
-                            <select 
-                                id="type" 
+                            <Label for="type" class="text-sm"
+                                >Tipe Produk</Label
+                            >
+                            <select
+                                id="type"
                                 v-model="form.type"
                                 @change="handleTypeChange"
-                                class="w-full h-10 px-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-sm focus:outline-none focus:border-[#a3e635] transition"
+                                class="h-10 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-sm transition focus:border-[#a3e635] focus:outline-none dark:border-zinc-800 dark:bg-zinc-950"
                             >
-                                <option value="Membership">Keanggotaan (Membership)</option>
-                                <option value="Insidentil">Insidentil (Harian)</option>
+                                <option value="Membership">
+                                    Keanggotaan (Membership)
+                                </option>
+                                <option value="Insidentil">
+                                    Insidentil (Harian)
+                                </option>
                                 <option value="Suplemen">Suplemen</option>
                                 <option value="Drink">Minuman</option>
                             </select>
-                            <span v-if="formErrors.type" class="text-xs text-red-500">{{ formErrors.type }}</span>
+                            <span
+                                v-if="formErrors.type"
+                                class="text-xs text-red-500"
+                                >{{ formErrors.type }}</span
+                            >
                         </div>
                     </div>
 
                     <!-- Grid Price & Stock -->
                     <div class="grid grid-cols-2 gap-4">
                         <div class="space-y-1">
-                            <Label for="price" class="text-sm">Harga (Rupiah)</Label>
-                            <Input id="price" v-model.number="form.price" type="number" placeholder="Rp 0" class="rounded-xl border-zinc-200 dark:border-zinc-800 focus-visible:ring-[#a3e635]" />
-                            <span v-if="formErrors.price" class="text-xs text-red-500">{{ formErrors.price }}</span>
-                        </div>
-                        
-                        <div class="space-y-1">
-                            <Label for="stock" class="text-sm">Stok Ketersediaan</Label>
-                            <Input 
-                                id="stock" 
-                                v-model.number="form.stock" 
-                                type="number" 
-                                :disabled="form.type.toLowerCase() === 'membership' || form.type.toLowerCase() === 'insidentil'"
-                                placeholder="Jumlah stok" 
-                                class="rounded-xl border-zinc-200 dark:border-zinc-800 focus-visible:ring-[#a3e635]" 
+                            <Label for="price" class="text-sm"
+                                >Harga (Rupiah)</Label
+                            >
+                            <Input
+                                id="price"
+                                v-model.number="form.price"
+                                type="number"
+                                placeholder="Rp 0"
+                                class="rounded-xl border-zinc-200 focus-visible:ring-[#a3e635] dark:border-zinc-800"
                             />
-                            <span v-if="formErrors.stock" class="text-xs text-red-500">{{ formErrors.stock }}</span>
+                            <span
+                                v-if="formErrors.price"
+                                class="text-xs text-red-500"
+                                >{{ formErrors.price }}</span
+                            >
+                        </div>
+
+                        <div class="space-y-1">
+                            <Label for="stock" class="text-sm"
+                                >Stok Ketersediaan</Label
+                            >
+                            <Input
+                                id="stock"
+                                v-model.number="form.stock"
+                                type="number"
+                                :disabled="
+                                    form.type.toLowerCase() === 'membership' ||
+                                    form.type.toLowerCase() === 'insidentil'
+                                "
+                                placeholder="Jumlah stok"
+                                class="rounded-xl border-zinc-200 focus-visible:ring-[#a3e635] dark:border-zinc-800"
+                            />
+                            <span
+                                v-if="formErrors.stock"
+                                class="text-xs text-red-500"
+                                >{{ formErrors.stock }}</span
+                            >
                         </div>
                     </div>
 
                     <!-- Active status toggle (on edit) -->
                     <div class="flex items-center gap-2 py-2">
-                        <input 
-                            id="is_active" 
-                            v-model="form.is_active" 
-                            type="checkbox" 
-                            class="w-4.5 h-4.5 accent-[#a3e635] border-zinc-300 dark:border-zinc-700 rounded focus:ring-[#a3e635]"
+                        <input
+                            id="is_active"
+                            v-model="form.is_active"
+                            type="checkbox"
+                            class="h-4.5 w-4.5 rounded border-zinc-300 accent-[#a3e635] focus:ring-[#a3e635] dark:border-zinc-700"
                         />
-                        <Label for="is_active" class="text-sm select-none cursor-pointer">Produk Aktif (Bisa dijual/digunakan)</Label>
+                        <Label
+                            for="is_active"
+                            class="cursor-pointer text-sm select-none"
+                            >Produk Aktif (Bisa dijual/digunakan)</Label
+                        >
                     </div>
                 </div>
 
-                <DialogFooter class="gap-2 sm:gap-0 mt-4">
-                    <Button variant="outline" @click="isAddEditOpen = false" class="rounded-xl border-zinc-200 dark:border-zinc-800">Batal</Button>
-                    <Button @click="handleSaveProduct" class="bg-[#a3e635] text-black hover:bg-[#8ecb2d] font-semibold rounded-xl">Simpan Produk</Button>
+                <DialogFooter class="mt-4 gap-2 sm:gap-0">
+                    <Button
+                        variant="outline"
+                        @click="isAddEditOpen = false"
+                        class="rounded-xl border-zinc-200 dark:border-zinc-800"
+                        >Batal</Button
+                    >
+                    <Button
+                        @click="handleSaveProduct"
+                        class="rounded-xl bg-[#a3e635] font-semibold text-black hover:bg-[#8ecb2d]"
+                        >Simpan Produk</Button
+                    >
                 </DialogFooter>
             </DialogContent>
         </Dialog>
 
         <!-- Disable Confirmation Dialog -->
         <Dialog v-model:open="isDeleteOpen">
-            <DialogContent class="sm:max-w-md bg-white dark:bg-zinc-950 rounded-2xl border border-zinc-200 dark:border-zinc-800">
-                <DialogHeader class="flex flex-col items-center gap-3 text-center">
+            <DialogContent
+                class="rounded-2xl border border-zinc-200 bg-white sm:max-w-md dark:border-zinc-800 dark:bg-zinc-950"
+            >
+                <DialogHeader
+                    class="flex flex-col items-center gap-3 text-center"
+                >
                     <div class="rounded-full bg-red-500/10 p-3 text-red-500">
-                        <AlertCircle class="w-8 h-8" />
+                        <AlertCircle class="h-8 w-8" />
                     </div>
-                    <DialogTitle class="text-lg font-bold">Non-aktifkan Produk?</DialogTitle>
+                    <DialogTitle class="text-lg font-bold"
+                        >Non-aktifkan Produk?</DialogTitle
+                    >
                     <p class="text-sm text-muted-foreground">
-                        Apakah Anda yakin ingin menonaktifkan paket <span class="font-bold text-zinc-900 dark:text-zinc-100">{{ selectedProduct?.name }}</span>? Produk non-aktif tidak akan muncul di panel absensi/kasir resepsionis.
+                        Apakah Anda yakin ingin menonaktifkan paket
+                        <span
+                            class="font-bold text-zinc-900 dark:text-zinc-100"
+                            >{{ selectedProduct?.name }}</span
+                        >? Produk non-aktif tidak akan muncul di panel
+                        absensi/kasir resepsionis.
                     </p>
                 </DialogHeader>
-                <DialogFooter class="flex flex-row justify-center gap-3 mt-4">
-                    <Button variant="outline" @click="isDeleteOpen = false" class="flex-1 rounded-xl border-zinc-200 dark:border-zinc-800">Batal</Button>
-                    <Button variant="destructive" @click="handleDeleteProduct" class="flex-1 rounded-xl bg-red-600 hover:bg-red-700">Ya, Non-aktifkan</Button>
+                <DialogFooter class="mt-4 flex flex-row justify-center gap-3">
+                    <Button
+                        variant="outline"
+                        @click="isDeleteOpen = false"
+                        class="flex-1 rounded-xl border-zinc-200 dark:border-zinc-800"
+                        >Batal</Button
+                    >
+                    <Button
+                        variant="destructive"
+                        @click="handleDeleteProduct"
+                        class="flex-1 rounded-xl bg-red-600 hover:bg-red-700"
+                        >Ya, Non-aktifkan</Button
+                    >
                 </DialogFooter>
             </DialogContent>
         </Dialog>

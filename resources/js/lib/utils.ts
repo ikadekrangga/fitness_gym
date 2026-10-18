@@ -21,5 +21,9 @@ export function getCsrfToken(): string {
     } catch (e) {
         // usePage might be called outside of active setup/render context
     }
-    return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    return (
+        document
+            .querySelector('meta[name="csrf-token"]')
+            ?.getAttribute('content') || ''
+    );
 }

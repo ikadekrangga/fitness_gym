@@ -28,10 +28,5 @@ yarn-error.log
 /.vscode
 /.zed
 /docker/pgsql
-<<<<<<< Updated upstream
-toArray()
-=======
-!/.env.example
-toArray()
 /.env.*
->>>>>>> Stashed changes
+!/.env.example

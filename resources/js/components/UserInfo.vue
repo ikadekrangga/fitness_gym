@@ -35,12 +35,18 @@ const formattedRole = computed(() => {
     </Avatar>
 
     <div class="grid flex-1 text-left text-sm leading-tight">
-        <span class="truncate font-semibold text-zinc-100">{{ user.name }}</span>
-        <span class="truncate text-[10px] text-[#a3e635] font-extrabold uppercase tracking-wider mt-0.5">
+        <span class="truncate font-semibold text-zinc-100">{{
+            user.name
+        }}</span>
+        <span
+            class="mt-0.5 truncate text-[10px] font-extrabold tracking-wider text-[#a3e635] uppercase"
+        >
             {{ formattedRole }}
         </span>
-        <span v-if="showEmail" class="truncate text-xs text-muted-foreground mt-1">{{
-            user.email
-        }}</span>
+        <span
+            v-if="showEmail"
+            class="mt-1 truncate text-xs text-muted-foreground"
+            >{{ user.email }}</span
+        >
     </div>
 </template>

@@ -55,7 +55,7 @@ const user = computed(() => page.props.auth.user);
                 <Label for="name" class="text-zinc-300">Nama Lengkap</Label>
                 <Input
                     id="name"
-                    class="mt-1 block w-full rounded-xl bg-zinc-950/80 border-zinc-800 text-zinc-100 placeholder:text-zinc-600 focus-visible:ring-[#a3e635] transition"
+                    class="mt-1 block w-full rounded-xl border-zinc-800 bg-zinc-950/80 text-zinc-100 transition placeholder:text-zinc-600 focus-visible:ring-[#a3e635]"
                     name="name"
                     :default-value="user.name"
                     required
@@ -71,7 +71,7 @@ const user = computed(() => page.props.auth.user);
                 <Input
                     id="email"
                     type="email"
-                    class="mt-1 block w-full rounded-xl bg-zinc-950/80 border-zinc-800 text-zinc-100 placeholder:text-zinc-600 focus-visible:ring-[#a3e635] transition"
+                    class="mt-1 block w-full rounded-xl border-zinc-800 bg-zinc-950/80 text-zinc-100 transition placeholder:text-zinc-600 focus-visible:ring-[#a3e635]"
                     name="email"
                     :default-value="user.email"
                     required
@@ -83,10 +83,12 @@ const user = computed(() => page.props.auth.user);
 
             <!-- Phone (No. Telepon) -->
             <div class="grid gap-2">
-                <Label for="phone" class="text-zinc-300">No. Telepon (WhatsApp)</Label>
+                <Label for="phone" class="text-zinc-300"
+                    >No. Telepon (WhatsApp)</Label
+                >
                 <Input
                     id="phone"
-                    class="mt-1 block w-full rounded-xl bg-zinc-950/80 border-zinc-800 text-zinc-100 placeholder:text-zinc-600 focus-visible:ring-[#a3e635] transition"
+                    class="mt-1 block w-full rounded-xl border-zinc-800 bg-zinc-950/80 text-zinc-100 transition placeholder:text-zinc-600 focus-visible:ring-[#a3e635]"
                     name="phone"
                     :default-value="user.phone"
                     required
@@ -116,7 +118,10 @@ const user = computed(() => page.props.auth.user);
             </div>
 
             <div class="flex items-center gap-4">
-                <Button :disabled="processing" class="bg-[#a3e635] text-black hover:bg-[#8ecb2d] font-bold rounded-xl px-6 py-5 flex items-center justify-center transition disabled:opacity-50" data-test="update-profile-button"
+                <Button
+                    :disabled="processing"
+                    class="flex items-center justify-center rounded-xl bg-[#a3e635] px-6 py-5 font-bold text-black transition hover:bg-[#8ecb2d] disabled:opacity-50"
+                    data-test="update-profile-button"
                     >Simpan Perubahan</Button
                 >
             </div>
