@@ -1,0 +1,21 @@
+services:
+  database:
+    image: postgres:16-alpine # Alpine version lebih ringan untuk development
+    container_name: NR_DB
+    restart: unless-stopped
+    tty: true
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_DB: ${DB_DATABASE}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./docker/pgsql/data:/var/lib/postgresql/data
+      - ./docker/pgsql/create-testing-db.sh:/docker-entrypoint-initdb.d/10-create-testing-db.sh
+    networks:
+      - dev-network
+
+networks:
+  dev-network:
+    driver: bridge

@@ -1,0 +1,492 @@
+<script setup lang="ts">
+import { ref, onMounted, computed } from 'vue';
+import { Head, usePage, router } from '@inertiajs/vue3';
+import { 
+    Dumbbell, 
+    Search, 
+    Plus, 
+    Edit2, 
+    Trash2, 
+    Check, 
+    AlertCircle, 
+    DollarSign, 
+    Package, 
+    Folder, 
+    CheckCircle2, 
+    XCircle,
+    ShoppingBag
+} from 'lucide-vue-next';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { 
+    Dialog, 
+    DialogContent, 
+    DialogHeader, 
+    DialogTitle, 
+    DialogFooter 
+} from '@/components/ui/dialog';
+import { toast } from 'vue-sonner';
+import { getCsrfToken } from '@/lib/utils';
+
+defineOptions({
+    layout: {
+        breadcrumbs: [
+            {
+                title: 'Paket & Produk',
+                href: '/products',
+            },
+        ],
+    },
+});
+
+interface Product {
+    id: number;
+    category_id: number;
+    name: string;
+    type: string; // 'membership' or 'item'
+    price: number;
+    stock: number;
+    is_active: boolean;
+    category?: {
+        id: number;
+        name: string;
+    };
+}
+
+interface Category {
+    id: number;
+    name: string;
+    description: string;
+}
+
+const products = ref<Product[]>([]);
+const categories = ref<Category[]>([]);
+const isLoading = ref(true);
+const searchQuery = ref('');
+
+// Dialog states
+const isAddEditOpen = ref(false);
+const isDeleteOpen = ref(false);
+const selectedProduct = ref<Product | null>(null);
+
+// Form Fields
+const form = ref({
+    id: null as number | null,
+    category_id: '' as string | number,
+    name: '',
+    type: 'membership', // default
+    price: 0,
+    stock: 0,
+    is_active: true
+});
+
+const formErrors = ref({
+    category_id: '',
+    name: '',
+    type: '',
+    price: '',
+    stock: ''
+});
+
+const formatRupiah = (value: number) => {
+    return new Intl.NumberFormat('id-ID', {
+        style: 'currency',
+        currency: 'IDR',
+        minimumFractionDigits: 0
+    }).format(value);
+};
+
+const fetchData = async () => {
+    isLoading.value = true;
+    try {
+        // Fetch products list
+        const prodRes = await fetch('/api/products', {
+            headers: { 'Accept': 'application/json' }
+        });
+        const prodData = await prodRes.json();
+        if (prodData.success) {
+            products.value = prodData.data;
+        }
+
+        // Fetch categories list
+        const catRes = await fetch('/api/product-categories', {
+            headers: { 'Accept': 'application/json' }
+        });
+        const catData = await catRes.json();
+        if (catData.success) {
+            categories.value = catData.data;
+        }
+    } catch (error) {
+        console.error('Failed to fetch product data', error);
+        toast.error('Gagal mengambil data produk/kategori. Pastikan Anda masuk sebagai Admin.');
+    } finally {
+        isLoading.value = false;
+    }
+};
+
+onMounted(() => {
+    const page = usePage();
+    if (page.props.auth.user?.role !== 'admin') {
+        router.visit('/check-in');
+        return;
+    }
+    fetchData();
+});
+
+const filteredProducts = computed(() => {
+    if (!searchQuery.value) return products.value;
+    const query = searchQuery.value.toLowerCase();
+    return products.value.filter(p => 
+        p.name.toLowerCase().includes(query) ||
+        p.type.toLowerCase().includes(query) ||
+        p.category?.name?.toLowerCase().includes(query)
+    );
+});
+
+const openAddDialog = () => {
+    form.value = {
+        id: null,
+        category_id: categories.value.length > 0 ? categories.value[0].id : '',
+        name: '',
+        type: 'Membership',
+        price: 0,
+        stock: 9999, // default large stock for membership
+        is_active: true
+    };
+    formErrors.value = { category_id: '', name: '', type: '', price: '', stock: '' };
+    isAddEditOpen.value = true;
+};
+
+const openEditDialog = (product: Product) => {
+    form.value = {
+        id: product.id,
+        category_id: product.category_id,
+        name: product.name,
+        type: product.type,
+        price: product.price,
+        stock: product.stock,
+        is_active: product.is_active
+    };
+    formErrors.value = { category_id: '', name: '', type: '', price: '', stock: '' };
+    isAddEditOpen.value = true;
+};
+
+const openDeleteDialog = (product: Product) => {
+    selectedProduct.value = product;
+    isDeleteOpen.value = true;
+};
+
+// Switch stock values when type changes
+const handleTypeChange = () => {
+    const typeLower = form.value.type.toLowerCase();
+    if (typeLower === 'membership' || typeLower === 'insidentil') {
+        form.value.stock = 9999; // unlimited equivalent
+    } else {
+        form.value.stock = 10; // default item stock
+    }
+};
+
+const handleSaveProduct = async () => {
+    let hasError = false;
+    formErrors.value = { category_id: '', name: '', type: '', price: '', stock: '' };
+
+    if (!form.value.category_id) { formErrors.value.category_id = 'Kategori wajib dipilih'; hasError = true; }
+    if (!form.value.name) { formErrors.value.name = 'Nama produk wajib diisi'; hasError = true; }
+    if (form.value.price <= 0) { formErrors.value.price = 'Harga harus lebih besar dari 0'; hasError = true; }
+    if (form.value.stock < 0) { formErrors.value.stock = 'Stok tidak boleh negatif'; hasError = true; }
+
+    if (hasError) return;
+
+    const isEdit = form.value.id !== null;
+    const url = isEdit ? `/api/products/${form.value.id}` : '/api/products';
+    const method = isEdit ? 'PUT' : 'POST';
+
+    try {
+        const res = await fetch(url, {
+            method,
+            headers: { 
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': getCsrfToken()
+            },
+            body: JSON.stringify(form.value)
+        });
+        const result = await res.json();
+        
+        if (result.success) {
+            toast.success(isEdit ? 'Produk berhasil diperbarui!' : 'Produk baru berhasil ditambahkan!');
+            isAddEditOpen.value = false;
+            fetchData();
+        } else {
+            toast.error(result.message || 'Gagal menyimpan data');
+            if (result.errors) {
+                if (typeof result.errors === 'object') {
+                    if (result.errors.name) formErrors.value.name = Array.isArray(result.errors.name) ? result.errors.name[0] : result.errors.name;
+                    if (result.errors.price) formErrors.value.price = Array.isArray(result.errors.price) ? result.errors.price[0] : result.errors.price;
+                    if (result.errors.stock) formErrors.value.stock = Array.isArray(result.errors.stock) ? result.errors.stock[0] : result.errors.stock;
+                } else if (typeof result.errors === 'string') {
+                    if (result.errors.toLowerCase().includes('name')) formErrors.value.name = result.errors;
+                }
+            } else if (result.message && (result.message.includes('unique') || result.message.includes('exists'))) {
+                formErrors.value.name = 'Nama produk/paket sudah ada di sistem';
+            }
+        }
+    } catch (error) {
+        console.error('Error saving product', error);
+        toast.error('Terjadi kesalahan koneksi server');
+    }
+};
+
+const handleDeleteProduct = async () => {
+    if (!selectedProduct.value) return;
+
+    try {
+        const res = await fetch(`/api/products/${selectedProduct.value.id}`, {
+            method: 'DELETE',
+            headers: { 
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': getCsrfToken()
+            }
+        });
+        const result = await res.json();
+        if (result.success) {
+            toast.success('Status keaktifan produk berhasil diubah menjadi Non-aktif!');
+            isDeleteOpen.value = false;
+            fetchData();
+        } else {
+            toast.error(result.message || 'Gagal menonaktifkan produk');
+        }
+    } catch (error) {
+        console.error('Error deleting product', error);
+        toast.error('Terjadi kesalahan koneksi server');
+    }
+};
+</script>
+
+<template>
+    <Head title="Paket & Produk Gym" />
+
+    <div class="flex flex-col gap-6 p-6">
+        <!-- Top search and action bar -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+            <div class="relative flex-1 max-w-md">
+                <Search class="absolute left-3 top-2.5 w-4 h-4 text-muted-foreground" />
+                <input 
+                    v-model="searchQuery"
+                    type="text" 
+                    placeholder="Cari paket membership atau produk..." 
+                    class="w-full pl-9 pr-4 py-2 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-sm focus:outline-none focus:border-[#a3e635] transition"
+                />
+            </div>
+            <Button @click="openAddDialog" class="bg-[#a3e635] text-black hover:bg-[#8ecb2d] font-semibold flex items-center gap-2 rounded-xl transition">
+                <Plus class="w-4 h-4" />
+                Tambah Produk / Paket
+            </Button>
+        </div>
+
+        <!-- Products Grid Layout -->
+        <div v-if="isLoading" class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div v-for="i in 3" :key="i" class="h-48 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 animate-pulse"></div>
+        </div>
+
+        <div v-else-if="filteredProducts.length === 0" class="flex flex-col items-center justify-center py-20 text-center text-muted-foreground gap-3">
+            <Dumbbell class="w-12 h-12 opacity-30 text-[#a3e635]" />
+            <div>
+                <h3 class="font-semibold text-lg">Tidak Ada Produk</h3>
+                <p class="text-sm mt-0.5">Mulai tambahkan paket membership baru atau merchandise gym.</p>
+            </div>
+        </div>
+
+        <!-- Dynamic Product Cards Grid -->
+        <div v-else class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div 
+                v-for="product in filteredProducts" 
+                :key="product.id"
+                class="relative flex flex-col justify-between p-6 rounded-xl border bg-white dark:bg-zinc-900 shadow-sm transition hover:scale-[1.01] hover:shadow-md group"
+                :class="product.is_active 
+                    ? 'border-zinc-200 dark:border-zinc-800 hover:border-[#a3e635]/40' 
+                    : 'border-red-200/55 dark:border-red-950/40 opacity-75'
+                "
+            >
+                <div>
+                    <!-- Badge Header -->
+                    <div class="flex items-center justify-between gap-2">
+                        <span 
+                            class="text-[10px] font-bold tracking-wider uppercase px-2.5 py-0.5 rounded-full"
+                            :class="product.type.toLowerCase() === 'membership' || product.type.toLowerCase() === 'insidentil'
+                                ? 'bg-[#a3e635]/15 text-[#a3e635] border border-[#a3e635]/25' 
+                                : 'bg-blue-500/10 text-blue-400 border border-blue-500/20'"
+                        >
+                            {{ product.type.toLowerCase() === 'membership' || product.type.toLowerCase() === 'insidentil' ? product.type : 'Retail Item (' + product.type + ')' }}
+                        </span>
+                        
+                        <div class="flex items-center gap-1.5">
+                            <span 
+                                class="w-2 h-2 rounded-full" 
+                                :class="product.is_active ? 'bg-green-500' : 'bg-red-500'"
+                            ></span>
+                            <span class="text-xs text-muted-foreground font-medium">
+                                {{ product.is_active ? 'Aktif' : 'Non-aktif' }}
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Title and Category -->
+                    <h3 class="mt-4 font-bold text-lg text-zinc-900 dark:text-zinc-100 group-hover:text-[#a3e635] transition">
+                        {{ product.name }}
+                    </h3>
+                    <p class="text-xs text-muted-foreground flex items-center gap-1 mt-1">
+                        <Folder class="w-3.5 h-3.5 text-zinc-400" />
+                        {{ product.category?.name || 'Uncategorized' }}
+                    </p>
+
+                    <!-- Details description -->
+                    <div class="mt-6 flex items-baseline justify-between border-t border-zinc-100 dark:border-zinc-800 pt-4">
+                        <div class="flex flex-col">
+                            <span class="text-xs text-muted-foreground">Harga</span>
+                            <span class="font-extrabold text-xl text-zinc-900 dark:text-zinc-50">{{ formatRupiah(product.price) }}</span>
+                        </div>
+                        <div class="flex flex-col items-end">
+                            <span class="text-xs text-muted-foreground">Stok</span>
+                            <span class="font-semibold text-sm">
+                                {{ product.type.toLowerCase() === 'membership' || product.type.toLowerCase() === 'insidentil' ? '∞' : product.stock + ' Unit' }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Hover actions overlay / Bottom actions -->
+                <div class="mt-6 flex items-center justify-end gap-2">
+                    <Button 
+                        variant="outline" 
+                        size="sm" 
+                        class="rounded-lg border-zinc-200 dark:border-zinc-800 hover:text-[#a3e635] transition flex items-center gap-1 text-xs"
+                        @click="openEditDialog(product)"
+                    >
+                        <Edit2 class="w-3 h-3" />
+                        Edit
+                    </Button>
+                    <Button 
+                        v-if="product.is_active"
+                        variant="outline" 
+                        size="sm" 
+                        class="rounded-lg border-red-200 dark:border-red-950 text-red-500 hover:bg-red-500/10 hover:text-red-500 transition flex items-center gap-1 text-xs"
+                        @click="openDeleteDialog(product)"
+                    >
+                        <Trash2 class="w-3 h-3" />
+                        Non-aktifkan
+                    </Button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Add/Edit Product Modal Dialog -->
+        <Dialog v-model:open="isAddEditOpen">
+            <DialogContent class="sm:max-w-md bg-white dark:bg-zinc-950 rounded-2xl border border-zinc-200 dark:border-zinc-800">
+                <DialogHeader>
+                    <DialogTitle>{{ form.id ? 'Perbarui Produk/Paket' : 'Tambah Produk/Paket Baru' }}</DialogTitle>
+                </DialogHeader>
+
+                <div class="space-y-4 py-2">
+                    <!-- Name input -->
+                    <div class="space-y-1">
+                        <Label for="name" class="text-sm">Nama Produk / Paket Gym</Label>
+                        <Input id="name" v-model="form.name" placeholder="Contoh: Member Bulanan Pro, Air Mineral 600ml" class="rounded-xl border-zinc-200 dark:border-zinc-800 focus-visible:ring-[#a3e635]" />
+                        <span v-if="formErrors.name" class="text-xs text-red-500">{{ formErrors.name }}</span>
+                    </div>
+
+                    <!-- Grid Category & Type -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="space-y-1">
+                            <Label for="category_id" class="text-sm">Kategori</Label>
+                            <select 
+                                id="category_id" 
+                                v-model="form.category_id"
+                                class="w-full h-10 px-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-sm focus:outline-none focus:border-[#a3e635] transition"
+                            >
+                                <option v-for="cat in categories" :key="cat.id" :value="cat.id">
+                                    {{ cat.name }}
+                                </option>
+                            </select>
+                            <span v-if="formErrors.category_id" class="text-xs text-red-500">{{ formErrors.category_id }}</span>
+                        </div>
+                        
+                        <div class="space-y-1">
+                            <Label for="type" class="text-sm">Tipe Produk</Label>
+                            <select 
+                                id="type" 
+                                v-model="form.type"
+                                @change="handleTypeChange"
+                                class="w-full h-10 px-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-sm focus:outline-none focus:border-[#a3e635] transition"
+                            >
+                                <option value="Membership">Keanggotaan (Membership)</option>
+                                <option value="Insidentil">Insidentil (Harian)</option>
+                                <option value="Suplemen">Suplemen</option>
+                                <option value="Drink">Minuman</option>
+                            </select>
+                            <span v-if="formErrors.type" class="text-xs text-red-500">{{ formErrors.type }}</span>
+                        </div>
+                    </div>
+
+                    <!-- Grid Price & Stock -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="space-y-1">
+                            <Label for="price" class="text-sm">Harga (Rupiah)</Label>
+                            <Input id="price" v-model.number="form.price" type="number" placeholder="Rp 0" class="rounded-xl border-zinc-200 dark:border-zinc-800 focus-visible:ring-[#a3e635]" />
+                            <span v-if="formErrors.price" class="text-xs text-red-500">{{ formErrors.price }}</span>
+                        </div>
+                        
+                        <div class="space-y-1">
+                            <Label for="stock" class="text-sm">Stok Ketersediaan</Label>
+                            <Input 
+                                id="stock" 
+                                v-model.number="form.stock" 
+                                type="number" 
+                                :disabled="form.type.toLowerCase() === 'membership' || form.type.toLowerCase() === 'insidentil'"
+                                placeholder="Jumlah stok" 
+                                class="rounded-xl border-zinc-200 dark:border-zinc-800 focus-visible:ring-[#a3e635]" 
+                            />
+                            <span v-if="formErrors.stock" class="text-xs text-red-500">{{ formErrors.stock }}</span>
+                        </div>
+                    </div>
+
+                    <!-- Active status toggle (on edit) -->
+                    <div class="flex items-center gap-2 py-2">
+                        <input 
+                            id="is_active" 
+                            v-model="form.is_active" 
+                            type="checkbox" 
+                            class="w-4.5 h-4.5 accent-[#a3e635] border-zinc-300 dark:border-zinc-700 rounded focus:ring-[#a3e635]"
+                        />
+                        <Label for="is_active" class="text-sm select-none cursor-pointer">Produk Aktif (Bisa dijual/digunakan)</Label>
+                    </div>
+                </div>
+
+                <DialogFooter class="gap-2 sm:gap-0 mt-4">
+                    <Button variant="outline" @click="isAddEditOpen = false" class="rounded-xl border-zinc-200 dark:border-zinc-800">Batal</Button>
+                    <Button @click="handleSaveProduct" class="bg-[#a3e635] text-black hover:bg-[#8ecb2d] font-semibold rounded-xl">Simpan Produk</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
+        <!-- Disable Confirmation Dialog -->
+        <Dialog v-model:open="isDeleteOpen">
+            <DialogContent class="sm:max-w-md bg-white dark:bg-zinc-950 rounded-2xl border border-zinc-200 dark:border-zinc-800">
+                <DialogHeader class="flex flex-col items-center gap-3 text-center">
+                    <div class="rounded-full bg-red-500/10 p-3 text-red-500">
+                        <AlertCircle class="w-8 h-8" />
+                    </div>
+                    <DialogTitle class="text-lg font-bold">Non-aktifkan Produk?</DialogTitle>
+                    <p class="text-sm text-muted-foreground">
+                        Apakah Anda yakin ingin menonaktifkan paket <span class="font-bold text-zinc-900 dark:text-zinc-100">{{ selectedProduct?.name }}</span>? Produk non-aktif tidak akan muncul di panel absensi/kasir resepsionis.
+                    </p>
+                </DialogHeader>
+                <DialogFooter class="flex flex-row justify-center gap-3 mt-4">
+                    <Button variant="outline" @click="isDeleteOpen = false" class="flex-1 rounded-xl border-zinc-200 dark:border-zinc-800">Batal</Button>
+                    <Button variant="destructive" @click="handleDeleteProduct" class="flex-1 rounded-xl bg-red-600 hover:bg-red-700">Ya, Non-aktifkan</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    </div>
+</template>
