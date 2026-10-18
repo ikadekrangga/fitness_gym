@@ -643,6 +643,7 @@ const handleProcessRetailSale = async () => {
                 Petunjuk Meja Resepsionis
             </h3>
             <div class="space-y-3 text-xs text-muted-foreground leading-relaxed">
+<<<<<<< Updated upstream
                 <p>1.  **Identifikasi Member**: Mintalah pelanggan menyebutkan nama lengkap atau nomor telepon terdaftar.</p>
                 <p>2.  **Pencarian Kilat**: Gunakan kotak pencarian di sisi kiri. Sistem akan langsung memfilter daftar pelanggan.</p>
                 <p>3.  **Validasi Membership**: Sistem secara cerdas akan mengecek apakah pelanggan memiliki keanggotaan aktif atau tidak.</p>
@@ -653,6 +654,18 @@ const handleProcessRetailSale = async () => {
                    </ul>
                 </p>
                 <p>5.  **Struk Transaksi**: Struk digital karcis masuk akan otomatis muncul setelah transaksi berhasil diproses.</p>
+=======
+                <p>1. **Identifikasi Member**: Mintalah pelanggan menyebutkan nama lengkap atau nomor telepon terdaftar.</p>
+                <p>2. **Pencarian Kilat**: Gunakan kotak pencarian di sisi kiri. Sistem akan langsung memfilter daftar pelanggan.</p>
+                <p>3.  **Validasi Membership**: Sistem secara cerdas akan mengecek apakah pelanggan memiliki keanggotaan aktif atau tidak.</p>
+                <div><strong>4.Aksi Absen:</strong>
+                   <div class="list-disc pl-4 mt-1 space-y-1">
+                       <li>**Jika Aktif**: Tekan tombol "Lakukan Check-In" untuk mencatat kunjungan tanpa dipungut biaya.</li>
+                       <li>**Jika Tidak/Expired**: Masukkan paket pilihan, metode bayar, lalu tekan "Bayar & Check-In" untuk memproses pembayaran dan mengaktifkan member secara instan.</li>
+                   </div>
+                </div>
+                <p>5. **Struk Transaksi**: Struk digital karcis masuk akan otomatis muncul setelah transaksi berhasil diproses.</p>
+>>>>>>> Stashed changes
             </div>
         </div>
 
