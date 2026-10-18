@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
+import { Dumbbell, Shield, Trophy, Calendar } from 'lucide-vue-next';
 import { dashboard, login, register } from '@/routes';
-import { Dumbbell, Shield, Trophy, Activity, Calendar } from 'lucide-vue-next';
 
 withDefaults(
     defineProps<{

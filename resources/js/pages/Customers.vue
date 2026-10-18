@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue';
 import { Head, usePage } from '@inertiajs/vue3';
 import {
     Users,
@@ -7,21 +6,16 @@ import {
     Plus,
     Edit2,
     Trash2,
-    X,
     Calendar,
     DollarSign,
-    User,
     Phone,
     MapPin,
     Mail,
     ShieldAlert,
-    CheckCircle,
-    XCircle,
-    Info,
 } from 'lucide-vue-next';
+import { ref, onMounted, computed } from 'vue';
+import { toast } from 'vue-sonner';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
     Dialog,
     DialogContent,
@@ -29,14 +23,14 @@ import {
     DialogTitle,
     DialogFooter,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
     Sheet,
     SheetContent,
     SheetHeader,
     SheetTitle,
-    SheetDescription,
 } from '@/components/ui/sheet';
-import { toast } from 'vue-sonner';
 import { getCsrfToken } from '@/lib/utils';
 
 defineOptions({
@@ -119,8 +113,12 @@ const formatRupiah = (value: number) => {
 };
 
 const formatDate = (dateString: string | null) => {
-    if (!dateString) return '-';
+    if (!dateString) {
+        return '-';
+    }
+
     const date = new Date(dateString);
+
     return date.toLocaleDateString('id-ID', {
         day: '2-digit',
         month: 'long',
@@ -132,11 +130,13 @@ const formatDate = (dateString: string | null) => {
 
 const fetchCustomers = async () => {
     isLoading.value = true;
+
     try {
         const res = await fetch('/api/customers', {
             headers: { Accept: 'application/json' },
         });
         const data = await res.json();
+
         if (data.success) {
             customers.value = data.data;
         }
@@ -153,8 +153,12 @@ onMounted(() => {
 });
 
 const filteredCustomers = computed(() => {
-    if (!searchQuery.value) return customers.value;
+    if (!searchQuery.value) {
+        return customers.value;
+    }
+
     const query = searchQuery.value.toLowerCase();
+
     return customers.value.filter(
         (c) =>
             c.name.toLowerCase().includes(query) ||
@@ -190,20 +194,25 @@ const handleSaveCustomer = async () => {
         formErrors.value.name = 'Nama lengkap wajib diisi';
         hasError = true;
     }
+
     if (!form.value.email) {
         formErrors.value.email = 'Email wajib diisi';
         hasError = true;
     }
+
     if (!form.value.phone) {
         formErrors.value.phone = 'No. Telepon wajib diisi';
         hasError = true;
     }
+
     if (!form.value.address) {
         formErrors.value.address = 'Alamat wajib diisi';
         hasError = true;
     }
 
-    if (hasError) return;
+    if (hasError) {
+        return;
+    }
 
     const isEdit = form.value.id !== null;
     const url = isEdit ? `/api/customers/${form.value.id}` : '/api/customers';
@@ -231,42 +240,52 @@ const handleSaveCustomer = async () => {
             fetchCustomers();
         } else {
             toast.error(result.message || 'Gagal menyimpan data');
+
             if (result.errors) {
                 if (typeof result.errors === 'object') {
-                    if (result.errors.name)
+                    if (result.errors.name) {
                         formErrors.value.name = Array.isArray(
                             result.errors.name,
                         )
                             ? result.errors.name[0]
                             : result.errors.name;
-                    if (result.errors.email)
+                    }
+
+                    if (result.errors.email) {
                         formErrors.value.email = Array.isArray(
                             result.errors.email,
                         )
                             ? result.errors.email[0]
                             : result.errors.email;
-                    if (result.errors.phone)
+                    }
+
+                    if (result.errors.phone) {
                         formErrors.value.phone = Array.isArray(
                             result.errors.phone,
                         )
                             ? result.errors.phone[0]
                             : result.errors.phone;
-                    if (result.errors.address)
+                    }
+
+                    if (result.errors.address) {
                         formErrors.value.address = Array.isArray(
                             result.errors.address,
                         )
                             ? result.errors.address[0]
                             : result.errors.address;
+                    }
                 } else if (typeof result.errors === 'string') {
                     const errMsg = result.errors.toLowerCase();
-                    if (errMsg.includes('email'))
+
+                    if (errMsg.includes('email')) {
                         formErrors.value.email = result.errors;
-                    else if (errMsg.includes('phone'))
+                    } else if (errMsg.includes('phone')) {
                         formErrors.value.phone = result.errors;
-                    else if (errMsg.includes('name'))
+                    } else if (errMsg.includes('name')) {
                         formErrors.value.name = result.errors;
-                    else if (errMsg.includes('address'))
+                    } else if (errMsg.includes('address')) {
                         formErrors.value.address = result.errors;
+                    }
                 }
             }
         }
@@ -277,7 +296,9 @@ const handleSaveCustomer = async () => {
 };
 
 const handleDeleteCustomer = async () => {
-    if (!selectedCustomer.value) return;
+    if (!selectedCustomer.value) {
+        return;
+    }
 
     try {
         const res = await fetch(`/api/customers/${selectedCustomer.value.id}`, {
@@ -288,6 +309,7 @@ const handleDeleteCustomer = async () => {
             },
         });
         const result = await res.json();
+
         if (result.success) {
             toast.success('Pelanggan berhasil dihapus!');
             isDeleteOpen.value = false;
@@ -314,6 +336,7 @@ const handleOpenDrawer = async (customer: Customer) => {
             headers: { Accept: 'application/json' },
         });
         const payData = await payRes.json();
+
         if (payData.success) {
             currentCustomerPayments.value = payData.data;
         }
@@ -323,6 +346,7 @@ const handleOpenDrawer = async (customer: Customer) => {
             headers: { Accept: 'application/json' },
         });
         const visitData = await visitRes.json();
+
         if (visitData.success) {
             currentCustomerVisits.value = visitData.data;
         }

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue';
 import { Head, usePage, router } from '@inertiajs/vue3';
 import {
     Dumbbell,
@@ -7,18 +6,12 @@ import {
     Plus,
     Edit2,
     Trash2,
-    Check,
     AlertCircle,
-    DollarSign,
-    Package,
     Folder,
-    CheckCircle2,
-    XCircle,
-    ShoppingBag,
 } from 'lucide-vue-next';
+import { ref, onMounted, computed } from 'vue';
+import { toast } from 'vue-sonner';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
     Dialog,
     DialogContent,
@@ -26,7 +19,8 @@ import {
     DialogTitle,
     DialogFooter,
 } from '@/components/ui/dialog';
-import { toast } from 'vue-sonner';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { getCsrfToken } from '@/lib/utils';
 
 defineOptions({
@@ -99,12 +93,14 @@ const formatRupiah = (value: number) => {
 
 const fetchData = async () => {
     isLoading.value = true;
+
     try {
         // Fetch products list
         const prodRes = await fetch('/api/products', {
             headers: { Accept: 'application/json' },
         });
         const prodData = await prodRes.json();
+
         if (prodData.success) {
             products.value = prodData.data;
         }
@@ -114,6 +110,7 @@ const fetchData = async () => {
             headers: { Accept: 'application/json' },
         });
         const catData = await catRes.json();
+
         if (catData.success) {
             categories.value = catData.data;
         }
@@ -129,16 +126,23 @@ const fetchData = async () => {
 
 onMounted(() => {
     const page = usePage();
+
     if (page.props.auth.user?.role !== 'admin') {
         router.visit('/check-in');
+
         return;
     }
+
     fetchData();
 });
 
 const filteredProducts = computed(() => {
-    if (!searchQuery.value) return products.value;
+    if (!searchQuery.value) {
+        return products.value;
+    }
+
     const query = searchQuery.value.toLowerCase();
+
     return products.value.filter(
         (p) =>
             p.name.toLowerCase().includes(query) ||
@@ -195,6 +199,7 @@ const openDeleteDialog = (product: Product) => {
 // Switch stock values when type changes
 const handleTypeChange = () => {
     const typeLower = form.value.type.toLowerCase();
+
     if (typeLower === 'membership' || typeLower === 'insidentil') {
         form.value.stock = 9999; // unlimited equivalent
     } else {
@@ -216,20 +221,25 @@ const handleSaveProduct = async () => {
         formErrors.value.category_id = 'Kategori wajib dipilih';
         hasError = true;
     }
+
     if (!form.value.name) {
         formErrors.value.name = 'Nama produk wajib diisi';
         hasError = true;
     }
+
     if (form.value.price <= 0) {
         formErrors.value.price = 'Harga harus lebih besar dari 0';
         hasError = true;
     }
+
     if (form.value.stock < 0) {
         formErrors.value.stock = 'Stok tidak boleh negatif';
         hasError = true;
     }
 
-    if (hasError) return;
+    if (hasError) {
+        return;
+    }
 
     const isEdit = form.value.id !== null;
     const url = isEdit ? `/api/products/${form.value.id}` : '/api/products';
@@ -257,29 +267,36 @@ const handleSaveProduct = async () => {
             fetchData();
         } else {
             toast.error(result.message || 'Gagal menyimpan data');
+
             if (result.errors) {
                 if (typeof result.errors === 'object') {
-                    if (result.errors.name)
+                    if (result.errors.name) {
                         formErrors.value.name = Array.isArray(
                             result.errors.name,
                         )
                             ? result.errors.name[0]
                             : result.errors.name;
-                    if (result.errors.price)
+                    }
+
+                    if (result.errors.price) {
                         formErrors.value.price = Array.isArray(
                             result.errors.price,
                         )
                             ? result.errors.price[0]
                             : result.errors.price;
-                    if (result.errors.stock)
+                    }
+
+                    if (result.errors.stock) {
                         formErrors.value.stock = Array.isArray(
                             result.errors.stock,
                         )
                             ? result.errors.stock[0]
                             : result.errors.stock;
+                    }
                 } else if (typeof result.errors === 'string') {
-                    if (result.errors.toLowerCase().includes('name'))
+                    if (result.errors.toLowerCase().includes('name')) {
                         formErrors.value.name = result.errors;
+                    }
                 }
             } else if (
                 result.message &&
@@ -296,7 +313,9 @@ const handleSaveProduct = async () => {
 };
 
 const handleDeleteProduct = async () => {
-    if (!selectedProduct.value) return;
+    if (!selectedProduct.value) {
+        return;
+    }
 
     try {
         const res = await fetch(`/api/products/${selectedProduct.value.id}`, {
@@ -307,6 +326,7 @@ const handleDeleteProduct = async () => {
             },
         });
         const result = await res.json();
+
         if (result.success) {
             toast.success(
                 'Status keaktifan produk berhasil diubah menjadi Non-aktif!',

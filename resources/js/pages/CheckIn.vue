@@ -1,13 +1,8 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import {
     UserCheck,
     Search,
-    User,
-    CreditCard,
-    Calendar,
-    Sparkles,
     AlertCircle,
     DollarSign,
     Check,
@@ -16,17 +11,11 @@ import {
     Activity,
     ShoppingBag,
 } from 'lucide-vue-next';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogFooter,
-} from '@/components/ui/dialog';
+import { ref, onMounted, computed, watch } from 'vue';
 import { toast } from 'vue-sonner';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
 import { getCsrfToken } from '@/lib/utils';
 
 defineOptions({
@@ -136,8 +125,12 @@ const formatRupiah = (value: number) => {
 };
 
 const formatDate = (dateString: string | null) => {
-    if (!dateString) return '-';
+    if (!dateString) {
+        return '-';
+    }
+
     const date = new Date(dateString);
+
     return date.toLocaleDateString('id-ID', {
         day: '2-digit',
         month: 'long',
@@ -147,10 +140,12 @@ const formatDate = (dateString: string | null) => {
 
 const fetchData = async () => {
     isPageLoading.value = true;
+
     try {
         // Fetch all customers
         const custRes = await fetch('/api/customers');
         const custData = await custRes.json();
+
         if (custData.success) {
             customers.value = custData.data;
         }
@@ -158,6 +153,7 @@ const fetchData = async () => {
         // Fetch products
         const prodRes = await fetch('/api/products');
         const prodData = await prodRes.json();
+
         if (prodData.success) {
             allProducts.value = prodData.data;
             // Filter to only active memberships (case-insensitive)
@@ -165,6 +161,7 @@ const fetchData = async () => {
                 (p: Product) =>
                     p.is_active && p.type.toLowerCase() === 'membership',
             );
+
             if (products.value.length > 0) {
                 checkInForm.value.product_id = products.value[0].id;
             }
@@ -188,8 +185,12 @@ onMounted(() => {
 
 // Autocomplete suggestions
 const filteredCustomers = computed(() => {
-    if (!customerSearch.value || selectedCustomer.value) return [];
+    if (!customerSearch.value || selectedCustomer.value) {
+        return [];
+    }
+
     const query = customerSearch.value.toLowerCase();
+
     return customers.value
         .filter(
             (c) =>
@@ -223,6 +224,7 @@ const handleSelectCustomer = async (customer: Customer) => {
             `/api/memberships/active?customer_id=${customer.id}`,
         );
         const result = await res.json();
+
         if (result.success && result.data) {
             activeMembership.value = result.data;
             checkInForm.value.action = 'renew_membership';
@@ -230,6 +232,7 @@ const handleSelectCustomer = async (customer: Customer) => {
         } else {
             // Not active
             checkInForm.value.action = 'register_membership';
+
             if (products.value.length > 0) {
                 checkInForm.value.product_id = products.value[0].id;
             }
@@ -250,7 +253,9 @@ const handleReset = () => {
 };
 
 const handleProcessCheckIn = async () => {
-    if (!selectedCustomer.value) return;
+    if (!selectedCustomer.value) {
+        return;
+    }
 
     isSubmitting.value = true;
 
@@ -305,6 +310,7 @@ const handleProcessCheckIn = async () => {
                 const selectedProduct = products.value.find(
                     (p) => p.id === checkInForm.value.product_id,
                 );
+
                 if (selectedProduct) {
                     pkgName = selectedProduct.name;
                     const exp = new Date();
@@ -341,11 +347,14 @@ const selectedProductPrice = computed(() => {
     const selected = products.value.find(
         (p) => p.id === checkInForm.value.product_id,
     );
+
     return selected ? selected.price : 0;
 });
 
 const handleProcessRetailSale = async () => {
-    if (!selectedCustomer.value || !retailForm.value.product_id) return;
+    if (!selectedCustomer.value || !retailForm.value.product_id) {
+        return;
+    }
 
     isRetailSubmitting.value = true;
 
@@ -401,6 +410,7 @@ const handleProcessRetailSale = async () => {
             if (retailProducts.value.length > 0) {
                 retailForm.value.product_id = retailProducts.value[0].id;
             }
+
             retailForm.value.payment_method = 'cash';
         } else {
             toast.error(result.message || 'Gagal memproses pembelian');
@@ -895,7 +905,7 @@ const handleProcessRetailSale = async () => {
                 </p>
                 <div>
                     <strong>4.Aksi Absen:</strong>
-                    <div class="mt-1 list-disc space-y-1 pl-4">
+                    <ul class="mt-1 list-disc space-y-1 pl-4">
                         <li>
                             **Jika Aktif**: Tekan tombol "Lakukan Check-In"
                             untuk mencatat kunjungan tanpa dipungut biaya.
@@ -906,7 +916,7 @@ const handleProcessRetailSale = async () => {
                             memproses pembayaran dan mengaktifkan member secara
                             instan.
                         </li>
-                    </div>
+                    </ul>
                 </div>
                 <p>
                     5. **Struk Transaksi**: Struk digital karcis masuk akan

@@ -1,18 +1,17 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue';
 import { Head, usePage, router } from '@inertiajs/vue3';
 import {
     Users,
     CreditCard,
     Calendar,
     TrendingUp,
-    DollarSign,
     RefreshCw,
     Clock,
     Activity,
     Search,
     UserCheck,
 } from 'lucide-vue-next';
+import { ref, onMounted, computed } from 'vue';
 import { dashboard } from '@/routes';
 
 defineOptions({
@@ -77,6 +76,7 @@ const formatRupiah = (value: number) => {
 
 const formatTime = (dateTimeString: string) => {
     const date = new Date(dateTimeString);
+
     return date.toLocaleTimeString('id-ID', {
         hour: '2-digit',
         minute: '2-digit',
@@ -84,8 +84,11 @@ const formatTime = (dateTimeString: string) => {
 };
 
 const fetchData = async (silent = false) => {
-    if (!silent) isLoading.value = true;
-    else isRefreshing.value = true;
+    if (!silent) {
+        isLoading.value = true;
+    } else {
+        isRefreshing.value = true;
+    }
 
     try {
         // Fetch dashboard summary
@@ -93,6 +96,7 @@ const fetchData = async (silent = false) => {
             headers: { Accept: 'application/json' },
         });
         const statsData = await statsRes.json();
+
         if (statsData.success) {
             stats.value = statsData.data;
         }
@@ -102,6 +106,7 @@ const fetchData = async (silent = false) => {
             headers: { Accept: 'application/json' },
         });
         const visitsData = await visitsRes.json();
+
         if (visitsData.success) {
             visits.value = visitsData.data;
         }
@@ -115,16 +120,23 @@ const fetchData = async (silent = false) => {
 
 onMounted(() => {
     const page = usePage();
+
     if (page.props.auth.user?.role !== 'admin') {
         router.visit('/check-in');
+
         return;
     }
+
     fetchData();
 });
 
 const filteredVisits = computed(() => {
-    if (!searchQuerry.value) return visits.value;
+    if (!searchQuerry.value) {
+        return visits.value;
+    }
+
     const query = searchQuerry.value.toLowerCase();
+
     return visits.value.filter(
         (v) =>
             v.customer?.name?.toLowerCase().includes(query) ||
@@ -137,15 +149,21 @@ const filteredVisits = computed(() => {
 const busyRatePercent = computed(() => {
     const maxCapacity = 50; // Arbitrary capacity of gym
     const percent = Math.round((stats.value.today_visits / maxCapacity) * 100);
+
     return Math.min(percent, 100);
 });
 
 const busyRateStatus = computed(() => {
     const percent = busyRatePercent.value;
-    if (percent < 30)
+
+    if (percent < 30) {
         return { label: 'Lancar', class: 'bg-[#a3e635]/20 text-[#a3e635]' };
-    if (percent < 70)
+    }
+
+    if (percent < 70) {
         return { label: 'Sedang', class: 'bg-orange-500/20 text-orange-400' };
+    }
+
     return { label: 'Ramai', class: 'bg-red-500/20 text-red-400' };
 });
 </script>

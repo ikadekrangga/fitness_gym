@@ -15,12 +15,12 @@ export function toUrl(href: NonNullable<InertiaLinkProps['href']>) {
 export function getCsrfToken(): string {
     try {
         const page = usePage();
+
         if (page?.props?.csrf_token) {
             return page.props.csrf_token as string;
         }
-    } catch (e) {
-        // usePage might be called outside of active setup/render context
-    }
+    } catch {}
+
     return (
         document
             .querySelector('meta[name="csrf-token"]')

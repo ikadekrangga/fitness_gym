@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from 'vue';
 import { Head, usePage } from '@inertiajs/vue3';
 import {
     Receipt,
@@ -14,13 +13,11 @@ import {
     Eye,
     TrendingUp,
     RefreshCw,
-    X,
     User,
-    ArrowRight,
 } from 'lucide-vue-next';
+import { ref, onMounted, computed, watch } from 'vue';
+import { toast } from 'vue-sonner';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
     Dialog,
     DialogContent,
@@ -28,7 +25,7 @@ import {
     DialogTitle,
     DialogFooter,
 } from '@/components/ui/dialog';
-import { toast } from 'vue-sonner';
+import { Label } from '@/components/ui/label';
 import { getCsrfToken } from '@/lib/utils';
 
 defineOptions({
@@ -115,8 +112,12 @@ const formatRupiah = (value: number) => {
 
 // Format Date & Time helper
 const formatDateTime = (dateTimeString: string | null) => {
-    if (!dateTimeString) return '-';
+    if (!dateTimeString) {
+        return '-';
+    }
+
     const date = new Date(dateTimeString);
+
     return (
         date.toLocaleDateString('id-ID', {
             year: 'numeric',
@@ -133,8 +134,11 @@ const formatDateTime = (dateTimeString: string | null) => {
 
 // Fetch data function
 const fetchPayments = async (silent = false) => {
-    if (!silent) isLoading.value = true;
-    else isRefreshing.value = true;
+    if (!silent) {
+        isLoading.value = true;
+    } else {
+        isRefreshing.value = true;
+    }
 
     try {
         let url = `/api/payments/history?filter=${activeFilter.value === 'all' ? '' : activeFilter.value}`;
@@ -144,8 +148,13 @@ const fetchPayments = async (silent = false) => {
         }
 
         if (activeFilter.value === 'custom') {
-            if (dateFrom.value) url += `&date_from=${dateFrom.value}`;
-            if (dateTo.value) url += `&date_to=${dateTo.value}`;
+            if (dateFrom.value) {
+                url += `&date_from=${dateFrom.value}`;
+            }
+
+            if (dateTo.value) {
+                url += `&date_to=${dateTo.value}`;
+            }
         }
 
         const res = await fetch(url, {
@@ -177,6 +186,7 @@ const setFilter = (
     filterType: 'today' | 'week' | 'month' | 'custom' | 'all',
 ) => {
     activeFilter.value = filterType;
+
     if (filterType !== 'custom') {
         dateFrom.value = '';
         dateTo.value = '';
@@ -187,7 +197,10 @@ const setFilter = (
 // Debounced search handling
 let searchTimeout: any = null;
 watch(searchQuery, () => {
-    if (searchTimeout) clearTimeout(searchTimeout);
+    if (searchTimeout) {
+        clearTimeout(searchTimeout);
+    }
+
     searchTimeout = setTimeout(() => {
         fetchPayments();
     }, 450);
@@ -213,6 +226,7 @@ const itemsSold = computed(() => {
     return payments.value.reduce((sum, p) => {
         const itemQty =
             p.items?.reduce((itemSum, item) => itemSum + item.quantity, 0) || 0;
+
         return sum + itemQty;
     }, 0);
 });
@@ -229,7 +243,10 @@ const openCancelConfirmation = () => {
 };
 
 const cancelPayment = async () => {
-    if (!selectedPayment.value) return;
+    if (!selectedPayment.value) {
+        return;
+    }
+
     isSubmittingCancel.value = true;
 
     try {
@@ -246,6 +263,7 @@ const cancelPayment = async () => {
         });
 
         const result = await res.json();
+
         if (result.success) {
             toast.success('Pembayaran berhasil dibatalkan!');
             isCancelConfirmOpen.value = false;

@@ -56,9 +56,11 @@ const mainNavItems: NavItem[] = [
 
 const filteredNavItems = computed(() => {
     const role = user.value?.role || 'staff';
+
     if (role === 'admin') {
         return mainNavItems;
     }
+
     // Staff can only see Check-In, Pelanggan, and Riwayat Pembelian
     return mainNavItems.filter(
         (item) =>
