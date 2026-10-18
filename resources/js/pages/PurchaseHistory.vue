@@ -1,34 +1,31 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from 'vue';
 import { Head, usePage } from '@inertiajs/vue3';
-import { 
-    Receipt, 
-    Search, 
-    Calendar, 
-    DollarSign, 
-    CreditCard, 
-    XCircle, 
-    CheckCircle2, 
-    AlertCircle, 
-    ShoppingBag, 
-    Eye, 
+import {
+    Receipt,
+    Search,
+    Calendar,
+    DollarSign,
+    CreditCard,
+    XCircle,
+    CheckCircle2,
+    AlertCircle,
+    ShoppingBag,
+    Eye,
     TrendingUp,
     RefreshCw,
-    X,
     User,
-    ArrowRight
 } from 'lucide-vue-next';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { 
-    Dialog, 
-    DialogContent, 
-    DialogHeader, 
-    DialogTitle, 
-    DialogFooter 
-} from '@/components/ui/dialog';
+import { ref, onMounted, computed, watch } from 'vue';
 import { toast } from 'vue-sonner';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogFooter,
+} from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
 import { getCsrfToken } from '@/lib/utils';
 
 defineOptions({
@@ -89,7 +86,9 @@ const payments = ref<Payment[]>([]);
 const isLoading = ref(true);
 const isRefreshing = ref(false);
 const searchQuery = ref('');
-const activeFilter = ref<'today' | 'week' | 'month' | 'custom' | 'all'>('today');
+const activeFilter = ref<'today' | 'week' | 'month' | 'custom' | 'all'>(
+    'today',
+);
 
 // Custom date filters
 const dateFrom = ref('');
@@ -107,53 +106,71 @@ const formatRupiah = (value: number) => {
         style: 'currency',
         currency: 'IDR',
         minimumFractionDigits: 0,
-        maximumFractionDigits: 0
+        maximumFractionDigits: 0,
     }).format(value);
 };
 
 // Format Date & Time helper
 const formatDateTime = (dateTimeString: string | null) => {
-    if (!dateTimeString) return '-';
+    if (!dateTimeString) {
+        return '-';
+    }
+
     const date = new Date(dateTimeString);
-    return date.toLocaleDateString('id-ID', { 
-        year: 'numeric', 
-        month: 'long', 
-        day: 'numeric' 
-    }) + ' ' + date.toLocaleTimeString('id-ID', { 
-        hour: '2-digit', 
-        minute: '2-digit' 
-    });
+
+    return (
+        date.toLocaleDateString('id-ID', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+        }) +
+        ' ' +
+        date.toLocaleTimeString('id-ID', {
+            hour: '2-digit',
+            minute: '2-digit',
+        })
+    );
 };
 
 // Fetch data function
 const fetchPayments = async (silent = false) => {
-    if (!silent) isLoading.value = true;
-    else isRefreshing.value = true;
+    if (!silent) {
+        isLoading.value = true;
+    } else {
+        isRefreshing.value = true;
+    }
 
     try {
         let url = `/api/payments/history?filter=${activeFilter.value === 'all' ? '' : activeFilter.value}`;
-        
+
         if (searchQuery.value) {
             url += `&search=${encodeURIComponent(searchQuery.value)}`;
         }
-        
+
         if (activeFilter.value === 'custom') {
-            if (dateFrom.value) url += `&date_from=${dateFrom.value}`;
-            if (dateTo.value) url += `&date_to=${dateTo.value}`;
+            if (dateFrom.value) {
+                url += `&date_from=${dateFrom.value}`;
+            }
+
+            if (dateTo.value) {
+                url += `&date_to=${dateTo.value}`;
+            }
         }
 
         const res = await fetch(url, {
-            headers: { 
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': getCsrfToken()
-            }
+            headers: {
+                Accept: 'application/json',
+                'X-CSRF-TOKEN': getCsrfToken(),
+            },
         });
         const result = await res.json();
-        
+
         if (result.success) {
             payments.value = result.data || [];
         } else {
-            toast.error(result.message || 'Gagal memuat data riwayat pembelian');
+            toast.error(
+                result.message || 'Gagal memuat data riwayat pembelian',
+            );
         }
     } catch (error) {
         console.error('Error fetching payments', error);
@@ -165,8 +182,11 @@ const fetchPayments = async (silent = false) => {
 };
 
 // Handle filter change
-const setFilter = (filterType: 'today' | 'week' | 'month' | 'custom' | 'all') => {
+const setFilter = (
+    filterType: 'today' | 'week' | 'month' | 'custom' | 'all',
+) => {
     activeFilter.value = filterType;
+
     if (filterType !== 'custom') {
         dateFrom.value = '';
         dateTo.value = '';
@@ -177,7 +197,10 @@ const setFilter = (filterType: 'today' | 'week' | 'month' | 'custom' | 'all') =>
 // Debounced search handling
 let searchTimeout: any = null;
 watch(searchQuery, () => {
-    if (searchTimeout) clearTimeout(searchTimeout);
+    if (searchTimeout) {
+        clearTimeout(searchTimeout);
+    }
+
     searchTimeout = setTimeout(() => {
         fetchPayments();
     }, 450);
@@ -195,13 +218,15 @@ const totalTransactions = computed(() => payments.value.length);
 
 const totalRevenue = computed(() => {
     return payments.value
-        .filter(p => p.status === 'paid')
+        .filter((p) => p.status === 'paid')
         .reduce((sum, p) => sum + Number(p.total_amount), 0);
 });
 
 const itemsSold = computed(() => {
     return payments.value.reduce((sum, p) => {
-        const itemQty = p.items?.reduce((itemSum, item) => itemSum + item.quantity, 0) || 0;
+        const itemQty =
+            p.items?.reduce((itemSum, item) => itemSum + item.quantity, 0) || 0;
+
         return sum + itemQty;
     }, 0);
 });
@@ -218,23 +243,27 @@ const openCancelConfirmation = () => {
 };
 
 const cancelPayment = async () => {
-    if (!selectedPayment.value) return;
+    if (!selectedPayment.value) {
+        return;
+    }
+
     isSubmittingCancel.value = true;
 
     try {
         const res = await fetch('/api/payments/cancel', {
             method: 'POST',
             headers: {
-                'Accept': 'application/json',
+                Accept: 'application/json',
                 'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': getCsrfToken()
+                'X-CSRF-TOKEN': getCsrfToken(),
             },
             body: JSON.stringify({
-                payment_id: selectedPayment.value.id
-            })
+                payment_id: selectedPayment.value.id,
+            }),
         });
 
         const result = await res.json();
+
         if (result.success) {
             toast.success('Pembayaran berhasil dibatalkan!');
             isCancelConfirmOpen.value = false;
@@ -261,25 +290,33 @@ onMounted(() => {
 
     <div class="flex flex-col gap-6 p-6">
         <!-- Top Title and Action Section -->
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div
+            class="flex flex-col justify-between gap-4 md:flex-row md:items-center"
+        >
             <div>
-                <h1 class="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-                    <Receipt class="w-6 h-6 text-[#a3e635]" />
+                <h1
+                    class="flex items-center gap-2 text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100"
+                >
+                    <Receipt class="h-6 w-6 text-[#a3e635]" />
                     Riwayat Pembelian & Transaksi
                 </h1>
-                <p class="text-sm text-muted-foreground mt-1">
-                    Kelola dan pantau seluruh transaksi masuk dari registrasi membership, kunjungan harian, dan retail produk.
+                <p class="mt-1 text-sm text-muted-foreground">
+                    Kelola dan pantau seluruh transaksi masuk dari registrasi
+                    membership, kunjungan harian, dan retail produk.
                 </p>
             </div>
-            
-            <Button 
-                variant="outline" 
-                size="sm" 
+
+            <Button
+                variant="outline"
+                size="sm"
                 @click="fetchPayments(true)"
-                class="flex items-center gap-2 self-start md:self-auto border-zinc-200 dark:border-zinc-800 rounded-xl"
+                class="flex items-center gap-2 self-start rounded-xl border-zinc-200 md:self-auto dark:border-zinc-800"
                 :disabled="isRefreshing"
             >
-                <RefreshCw class="w-4 h-4" :class="{ 'animate-spin': isRefreshing }" />
+                <RefreshCw
+                    class="h-4 w-4"
+                    :class="{ 'animate-spin': isRefreshing }"
+                />
                 Segarkan Data
             </Button>
         </div>
@@ -287,97 +324,142 @@ onMounted(() => {
         <!-- Metric Summary Cards -->
         <div class="grid gap-4 sm:grid-cols-3">
             <!-- Summary card 1 -->
-            <div class="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-sm flex items-center justify-between gap-4">
+            <div
+                class="flex items-center justify-between gap-4 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
+            >
                 <div>
-                    <span class="text-xs text-muted-foreground font-medium uppercase tracking-wider">Total Transaksi</span>
-                    <h3 class="text-3xl font-extrabold text-zinc-900 dark:text-zinc-100 mt-2">
+                    <span
+                        class="text-xs font-medium tracking-wider text-muted-foreground uppercase"
+                        >Total Transaksi</span
+                    >
+                    <h3
+                        class="mt-2 text-3xl font-extrabold text-zinc-900 dark:text-zinc-100"
+                    >
                         {{ totalTransactions }}
                     </h3>
-                    <p class="text-xs text-muted-foreground mt-1">Dalam rentang filter terpilih</p>
+                    <p class="mt-1 text-xs text-muted-foreground">
+                        Dalam rentang filter terpilih
+                    </p>
                 </div>
-                <div class="w-12 h-12 rounded-xl bg-[#a3e635]/10 flex items-center justify-center text-[#a3e635]">
-                    <Receipt class="w-6 h-6" />
+                <div
+                    class="flex h-12 w-12 items-center justify-center rounded-xl bg-[#a3e635]/10 text-[#a3e635]"
+                >
+                    <Receipt class="h-6 w-6" />
                 </div>
             </div>
 
             <!-- Summary card 2 -->
-            <div class="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-sm flex items-center justify-between gap-4">
+            <div
+                class="flex items-center justify-between gap-4 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
+            >
                 <div>
-                    <span class="text-xs text-muted-foreground font-medium uppercase tracking-wider">Total Omset Sukses</span>
-                    <h3 class="text-3xl font-extrabold text-zinc-900 dark:text-zinc-100 mt-2">
+                    <span
+                        class="text-xs font-medium tracking-wider text-muted-foreground uppercase"
+                        >Total Omset Sukses</span
+                    >
+                    <h3
+                        class="mt-2 text-3xl font-extrabold text-zinc-900 dark:text-zinc-100"
+                    >
                         {{ formatRupiah(totalRevenue) }}
                     </h3>
-                    <p class="text-xs text-green-500 flex items-center gap-1 mt-1 font-medium">
-                        <TrendingUp class="w-3.5 h-3.5" />
+                    <p
+                        class="mt-1 flex items-center gap-1 text-xs font-medium text-green-500"
+                    >
+                        <TrendingUp class="h-3.5 w-3.5" />
                         Pembayaran berstatus 'Paid'
                     </p>
                 </div>
-                <div class="w-12 h-12 rounded-xl bg-[#a3e635]/10 flex items-center justify-center text-[#a3e635]">
-                    <DollarSign class="w-6 h-6" />
+                <div
+                    class="flex h-12 w-12 items-center justify-center rounded-xl bg-[#a3e635]/10 text-[#a3e635]"
+                >
+                    <DollarSign class="h-6 w-6" />
                 </div>
             </div>
 
             <!-- Summary card 3 -->
-            <div class="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-sm flex items-center justify-between gap-4">
+            <div
+                class="flex items-center justify-between gap-4 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
+            >
                 <div>
-                    <span class="text-xs text-muted-foreground font-medium uppercase tracking-wider">Total Item Terjual</span>
-                    <h3 class="text-3xl font-extrabold text-zinc-900 dark:text-zinc-100 mt-2">
+                    <span
+                        class="text-xs font-medium tracking-wider text-muted-foreground uppercase"
+                        >Total Item Terjual</span
+                    >
+                    <h3
+                        class="mt-2 text-3xl font-extrabold text-zinc-900 dark:text-zinc-100"
+                    >
                         {{ itemsSold }}
                     </h3>
-                    <p class="text-xs text-muted-foreground mt-1">Produk & paket terdaftar</p>
+                    <p class="mt-1 text-xs text-muted-foreground">
+                        Produk & paket terdaftar
+                    </p>
                 </div>
-                <div class="w-12 h-12 rounded-xl bg-[#a3e635]/10 flex items-center justify-center text-[#a3e635]">
-                    <ShoppingBag class="w-6 h-6" />
+                <div
+                    class="flex h-12 w-12 items-center justify-center rounded-xl bg-[#a3e635]/10 text-[#a3e635]"
+                >
+                    <ShoppingBag class="h-6 w-6" />
                 </div>
             </div>
         </div>
 
         <!-- Filter and Search Controls bar -->
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-zinc-50 dark:bg-zinc-950/40 p-4 rounded-xl border border-zinc-150 dark:border-zinc-800/60">
+        <div
+            class="border-zinc-150 flex flex-col justify-between gap-4 rounded-xl border bg-zinc-50 p-4 lg:flex-row lg:items-center dark:border-zinc-800/60 dark:bg-zinc-950/40"
+        >
             <!-- Filter Pills -->
             <div class="flex flex-wrap items-center gap-1.5">
-                <button 
+                <button
                     @click="setFilter('today')"
-                    class="px-4 py-2 text-xs font-semibold rounded-xl transition-all"
-                    :class="activeFilter === 'today' 
-                        ? 'bg-[#a3e635] text-black shadow-sm font-bold' 
-                        : 'bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-850 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-800'"
+                    class="rounded-xl px-4 py-2 text-xs font-semibold transition-all"
+                    :class="
+                        activeFilter === 'today'
+                            ? 'bg-[#a3e635] font-bold text-black shadow-sm'
+                            : 'dark:hover:bg-zinc-850 border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300'
+                    "
                 >
                     Hari Ini
                 </button>
-                <button 
+                <button
                     @click="setFilter('week')"
-                    class="px-4 py-2 text-xs font-semibold rounded-xl transition-all"
-                    :class="activeFilter === 'week' 
-                        ? 'bg-[#a3e635] text-black shadow-sm font-bold' 
-                        : 'bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-850 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-800'"
+                    class="rounded-xl px-4 py-2 text-xs font-semibold transition-all"
+                    :class="
+                        activeFilter === 'week'
+                            ? 'bg-[#a3e635] font-bold text-black shadow-sm'
+                            : 'dark:hover:bg-zinc-850 border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300'
+                    "
                 >
                     Minggu Ini
                 </button>
-                <button 
+                <button
                     @click="setFilter('month')"
-                    class="px-4 py-2 text-xs font-semibold rounded-xl transition-all"
-                    :class="activeFilter === 'month' 
-                        ? 'bg-[#a3e635] text-black shadow-sm font-bold' 
-                        : 'bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-850 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-800'"
+                    class="rounded-xl px-4 py-2 text-xs font-semibold transition-all"
+                    :class="
+                        activeFilter === 'month'
+                            ? 'bg-[#a3e635] font-bold text-black shadow-sm'
+                            : 'dark:hover:bg-zinc-850 border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300'
+                    "
                 >
                     Bulan Ini
                 </button>
-                <button 
+                <button
                     @click="setFilter('all')"
-                    class="px-4 py-2 text-xs font-semibold rounded-xl transition-all"
-                    :class="activeFilter === 'all' 
-                        ? 'bg-[#a3e635] text-black shadow-sm font-bold' 
-                        : 'bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-850 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-800'"
+                    class="rounded-xl px-4 py-2 text-xs font-semibold transition-all"
+                    :class="
+                        activeFilter === 'all'
+                            ? 'bg-[#a3e635] font-bold text-black shadow-sm'
+                            : 'dark:hover:bg-zinc-850 border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300'
+                    "
                 >
                     Semua
                 </button>
-                <button 
+                <button
                     @click="setFilter('custom')"
-                    class="px-4 py-2 text-xs font-semibold rounded-xl transition-all"
-                    :class="activeFilter === 'custom' 
-                        ? 'bg-[#a3e635] text-black shadow-sm font-bold' 
-                        : 'bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-850 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-800'"
+                    class="rounded-xl px-4 py-2 text-xs font-semibold transition-all"
+                    :class="
+                        activeFilter === 'custom'
+                            ? 'bg-[#a3e635] font-bold text-black shadow-sm'
+                            : 'dark:hover:bg-zinc-850 border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300'
+                    "
                 >
                     Rentang Kustom
                 </button>
@@ -385,53 +467,71 @@ onMounted(() => {
 
             <!-- Search Bar -->
             <div class="relative w-full lg:w-80">
-                <Search class="absolute left-3 top-2.5 w-4 h-4 text-muted-foreground" />
-                <input 
+                <Search
+                    class="absolute top-2.5 left-3 h-4 w-4 text-muted-foreground"
+                />
+                <input
                     v-model="searchQuery"
-                    type="text" 
-                    placeholder="Cari member / no. invoice..." 
-                    class="w-full pl-9 pr-4 py-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl text-sm focus:outline-none focus:border-[#a3e635] transition"
+                    type="text"
+                    placeholder="Cari member / no. invoice..."
+                    class="w-full rounded-xl border border-zinc-200 bg-white py-2 pr-4 pl-9 text-sm transition focus:border-[#a3e635] focus:outline-none dark:border-zinc-800 dark:bg-zinc-900"
                 />
             </div>
         </div>
 
         <!-- Custom Date Range pickers (only visible when custom range filter is active) -->
-        <div 
-            v-if="activeFilter === 'custom'" 
-            class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-zinc-50 dark:bg-zinc-950/20 p-4 rounded-xl border border-zinc-150 dark:border-zinc-800/40 transition-all duration-350"
+        <div
+            v-if="activeFilter === 'custom'"
+            class="border-zinc-150 grid grid-cols-1 gap-4 rounded-xl border bg-zinc-50 p-4 transition-all duration-350 sm:grid-cols-2 dark:border-zinc-800/40 dark:bg-zinc-950/20"
         >
             <div class="flex flex-col gap-1.5">
-                <Label for="date_from" class="text-xs font-medium text-zinc-650 dark:text-zinc-350">Mulai Tanggal</Label>
+                <Label
+                    for="date_from"
+                    class="text-zinc-650 dark:text-zinc-350 text-xs font-medium"
+                    >Mulai Tanggal</Label
+                >
                 <div class="relative">
-                    <Calendar class="absolute left-3 top-2.5 w-4 h-4 text-muted-foreground pointer-events-none" />
-                    <input 
+                    <Calendar
+                        class="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-muted-foreground"
+                    />
+                    <input
                         id="date_from"
                         v-model="dateFrom"
                         type="date"
-                        class="w-full pl-9 pr-4 py-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl text-sm focus:outline-none focus:border-[#a3e635] transition"
+                        class="w-full rounded-xl border border-zinc-200 bg-white py-2 pr-4 pl-9 text-sm transition focus:border-[#a3e635] focus:outline-none dark:border-zinc-800 dark:bg-zinc-900"
                     />
                 </div>
             </div>
             <div class="flex flex-col gap-1.5">
-                <Label for="date_to" class="text-xs font-medium text-zinc-650 dark:text-zinc-350">Sampai Tanggal</Label>
+                <Label
+                    for="date_to"
+                    class="text-zinc-650 dark:text-zinc-350 text-xs font-medium"
+                    >Sampai Tanggal</Label
+                >
                 <div class="relative">
-                    <Calendar class="absolute left-3 top-2.5 w-4 h-4 text-muted-foreground pointer-events-none" />
-                    <input 
+                    <Calendar
+                        class="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-muted-foreground"
+                    />
+                    <input
                         id="date_to"
                         v-model="dateTo"
                         type="date"
-                        class="w-full pl-9 pr-4 py-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl text-sm focus:outline-none focus:border-[#a3e635] transition"
+                        class="w-full rounded-xl border border-zinc-200 bg-white py-2 pr-4 pl-9 text-sm transition focus:border-[#a3e635] focus:outline-none dark:border-zinc-800 dark:bg-zinc-900"
                     />
                 </div>
             </div>
         </div>
 
         <!-- Payments Table Card -->
-        <div class="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm overflow-hidden">
+        <div
+            class="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
+        >
             <div class="overflow-x-auto">
                 <table class="w-full border-collapse text-left text-sm">
                     <thead>
-                        <tr class="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/40 text-muted-foreground font-medium">
+                        <tr
+                            class="border-b border-zinc-200 bg-zinc-50 font-medium text-muted-foreground dark:border-zinc-800 dark:bg-zinc-950/40"
+                        >
                             <th class="px-6 py-4">No. Invoice</th>
                             <th class="px-6 py-4">Nama Pelanggan</th>
                             <th class="px-6 py-4">Metode Bayar</th>
@@ -441,97 +541,151 @@ onMounted(() => {
                             <th class="px-6 py-4 text-right">Aksi</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800">
+                    <tbody
+                        class="divide-y divide-zinc-200 dark:divide-zinc-800"
+                    >
                         <tr v-if="isLoading">
-                            <td colspan="7" class="px-6 py-16 text-center text-muted-foreground">
-                                <span class="inline-block animate-pulse text-[#a3e635] font-semibold">
-                                    Menghubungkan ke server & mengambil data riwayat...
+                            <td
+                                colspan="7"
+                                class="px-6 py-16 text-center text-muted-foreground"
+                            >
+                                <span
+                                    class="inline-block animate-pulse font-semibold text-[#a3e635]"
+                                >
+                                    Menghubungkan ke server & mengambil data
+                                    riwayat...
                                 </span>
                             </td>
                         </tr>
-                        
-                        <tr v-else-if="payments.length === 0" class="text-zinc-500">
-                            <td colspan="7" class="px-6 py-16 text-center text-muted-foreground">
+
+                        <tr
+                            v-else-if="payments.length === 0"
+                            class="text-zinc-500"
+                        >
+                            <td
+                                colspan="7"
+                                class="px-6 py-16 text-center text-muted-foreground"
+                            >
                                 <div class="flex flex-col items-center gap-3">
-                                    <ShoppingBag class="w-12 h-12 opacity-30 text-[#a3e635]" />
-                                    <h3 class="font-semibold text-zinc-700 dark:text-zinc-300">Tidak ada transaksi ditemukan</h3>
-                                    <p class="text-xs max-w-sm">
-                                        Tidak ada pembelian dalam rentang filter ini atau coba ganti kata kunci pencarian Anda.
+                                    <ShoppingBag
+                                        class="h-12 w-12 text-[#a3e635] opacity-30"
+                                    />
+                                    <h3
+                                        class="font-semibold text-zinc-700 dark:text-zinc-300"
+                                    >
+                                        Tidak ada transaksi ditemukan
+                                    </h3>
+                                    <p class="max-w-sm text-xs">
+                                        Tidak ada pembelian dalam rentang filter
+                                        ini atau coba ganti kata kunci pencarian
+                                        Anda.
                                     </p>
                                 </div>
                             </td>
                         </tr>
-                        
-                        <tr 
-                            v-else 
-                            v-for="payment in payments" 
+
+                        <tr
+                            v-else
+                            v-for="payment in payments"
                             :key="payment.id"
-                            class="hover:bg-zinc-50/50 dark:hover:bg-zinc-950/20 cursor-pointer transition group"
+                            class="group cursor-pointer transition hover:bg-zinc-50/50 dark:hover:bg-zinc-950/20"
                             @click="viewDetail(payment)"
                         >
-                            <td class="px-6 py-4 font-mono text-xs font-semibold text-zinc-950 dark:text-zinc-150">
+                            <td
+                                class="dark:text-zinc-150 px-6 py-4 font-mono text-xs font-semibold text-zinc-950"
+                            >
                                 {{ payment.invoice_number }}
                             </td>
-                            
+
                             <td class="px-6 py-4">
                                 <div class="flex items-center gap-3">
-                                    <div class="w-8 h-8 rounded-full bg-[#a3e635]/10 border border-[#a3e635]/20 flex items-center justify-center text-[#a3e635] font-bold text-xs">
-                                        {{ payment.customer?.name ? payment.customer.name.substring(0, 2).toUpperCase() : '?' }}
+                                    <div
+                                        class="flex h-8 w-8 items-center justify-center rounded-full border border-[#a3e635]/20 bg-[#a3e635]/10 text-xs font-bold text-[#a3e635]"
+                                    >
+                                        {{
+                                            payment.customer?.name
+                                                ? payment.customer.name
+                                                      .substring(0, 2)
+                                                      .toUpperCase()
+                                                : '?'
+                                        }}
                                     </div>
-                                    <span class="font-medium text-zinc-900 dark:text-zinc-100 group-hover:text-[#a3e635] transition">
-                                        {{ payment.customer?.name || 'Umum / Walk-in' }}
+                                    <span
+                                        class="font-medium text-zinc-900 transition group-hover:text-[#a3e635] dark:text-zinc-100"
+                                    >
+                                        {{
+                                            payment.customer?.name ||
+                                            'Umum / Walk-in'
+                                        }}
                                     </span>
                                 </div>
                             </td>
-                            
+
                             <td class="px-6 py-4">
-                                <span class="capitalize inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                                    <CreditCard class="w-3.5 h-3.5 text-zinc-400" />
-                                    {{ payment.payment_method ? payment.payment_method.replace('_', ' ') : '-' }}
+                                <span
+                                    class="inline-flex items-center gap-1.5 text-xs text-muted-foreground capitalize"
+                                >
+                                    <CreditCard
+                                        class="h-3.5 w-3.5 text-zinc-400"
+                                    />
+                                    {{
+                                        payment.payment_method
+                                            ? payment.payment_method.replace(
+                                                  '_',
+                                                  ' ',
+                                              )
+                                            : '-'
+                                    }}
                                 </span>
                             </td>
-                            
+
                             <td class="px-6 py-4 text-xs text-muted-foreground">
-                                {{ formatDateTime(payment.paid_at || payment.created_at) }}
+                                {{
+                                    formatDateTime(
+                                        payment.paid_at || payment.created_at,
+                                    )
+                                }}
                             </td>
-                            
-                            <td class="px-6 py-4 font-bold text-zinc-900 dark:text-zinc-100">
+
+                            <td
+                                class="px-6 py-4 font-bold text-zinc-900 dark:text-zinc-100"
+                            >
                                 {{ formatRupiah(payment.total_amount) }}
                             </td>
-                            
+
                             <td class="px-6 py-4">
-                                <span 
-                                    v-if="payment.status === 'paid'" 
-                                    class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-green-500/10 text-green-650 dark:bg-green-500/20 dark:text-green-400 border border-green-500/20"
+                                <span
+                                    v-if="payment.status === 'paid'"
+                                    class="text-green-650 inline-flex items-center gap-1 rounded-full border border-green-500/20 bg-green-500/10 px-2.5 py-0.5 text-xs font-semibold dark:bg-green-500/20 dark:text-green-400"
                                 >
-                                    <CheckCircle2 class="w-3 h-3" />
+                                    <CheckCircle2 class="h-3 w-3" />
                                     Sukses / Paid
                                 </span>
-                                <span 
-                                    v-else-if="payment.status === 'cancelled'" 
-                                    class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-500/10 text-red-650 dark:bg-red-500/20 dark:text-red-400 border border-red-500/20"
+                                <span
+                                    v-else-if="payment.status === 'cancelled'"
+                                    class="text-red-650 inline-flex items-center gap-1 rounded-full border border-red-500/20 bg-red-500/10 px-2.5 py-0.5 text-xs font-semibold dark:bg-red-500/20 dark:text-red-400"
                                 >
-                                    <XCircle class="w-3 h-3" />
+                                    <XCircle class="h-3 w-3" />
                                     Dibatalkan
                                 </span>
-                                <span 
-                                    v-else 
-                                    class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-yellow-500/10 text-yellow-650 dark:bg-yellow-500/20 dark:text-yellow-400 border border-yellow-500/20"
+                                <span
+                                    v-else
+                                    class="text-yellow-650 inline-flex items-center gap-1 rounded-full border border-yellow-500/20 bg-yellow-500/10 px-2.5 py-0.5 text-xs font-semibold dark:bg-yellow-500/20 dark:text-yellow-400"
                                 >
-                                    <AlertCircle class="w-3 h-3" />
+                                    <AlertCircle class="h-3 w-3" />
                                     Pending
                                 </span>
                             </td>
-                            
+
                             <td class="px-6 py-4 text-right" @click.stop>
-                                <Button 
-                                    variant="ghost" 
-                                    size="icon" 
-                                    class="hover:bg-[#a3e635]/10 hover:text-[#a3e635] transition rounded-lg"
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    class="rounded-lg transition hover:bg-[#a3e635]/10 hover:text-[#a3e635]"
                                     @click="viewDetail(payment)"
                                     title="Lihat Detail Transaksi"
                                 >
-                                    <Eye class="w-4 h-4" />
+                                    <Eye class="h-4 w-4" />
                                 </Button>
                             </td>
                         </tr>
@@ -543,71 +697,124 @@ onMounted(() => {
 
     <!-- Payment Detail Dialog -->
     <Dialog :open="isDetailOpen" @update:open="isDetailOpen = $event">
-        <DialogContent class="max-w-lg rounded-2xl border-zinc-200 dark:border-zinc-800">
+        <DialogContent
+            class="max-w-lg rounded-2xl border-zinc-200 dark:border-zinc-800"
+        >
             <DialogHeader>
                 <div class="flex items-center justify-between">
-                    <DialogTitle class="text-lg font-bold flex items-center gap-2">
-                        <Receipt class="w-5 h-5 text-[#a3e635]" />
+                    <DialogTitle
+                        class="flex items-center gap-2 text-lg font-bold"
+                    >
+                        <Receipt class="h-5 w-5 text-[#a3e635]" />
                         Detail Invoice
                     </DialogTitle>
                 </div>
             </DialogHeader>
 
-            <div v-if="selectedPayment" class="space-y-6 my-2 text-zinc-800 dark:text-zinc-200">
+            <div
+                v-if="selectedPayment"
+                class="my-2 space-y-6 text-zinc-800 dark:text-zinc-200"
+            >
                 <!-- Meta Invoice Header Card -->
-                <div class="p-4 bg-zinc-50 dark:bg-zinc-950/40 border border-zinc-250/10 rounded-xl space-y-3">
+                <div
+                    class="border-zinc-250/10 space-y-3 rounded-xl border bg-zinc-50 p-4 dark:bg-zinc-950/40"
+                >
                     <div class="flex items-center justify-between">
-                        <span class="text-xs text-muted-foreground">Nomor Invoice</span>
-                        <span class="font-mono text-sm font-bold">{{ selectedPayment.invoice_number }}</span>
+                        <span class="text-xs text-muted-foreground"
+                            >Nomor Invoice</span
+                        >
+                        <span class="font-mono text-sm font-bold">{{
+                            selectedPayment.invoice_number
+                        }}</span>
                     </div>
-                    <div class="flex items-center justify-between border-t border-zinc-200 dark:border-zinc-800 pt-2.5">
-                        <span class="text-xs text-muted-foreground">Status Transaksi</span>
-                        <span 
-                            v-if="selectedPayment.status === 'paid'" 
-                            class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-green-500/10 text-green-650 dark:text-green-400"
+                    <div
+                        class="flex items-center justify-between border-t border-zinc-200 pt-2.5 dark:border-zinc-800"
+                    >
+                        <span class="text-xs text-muted-foreground"
+                            >Status Transaksi</span
                         >
-                            <CheckCircle2 class="w-3 h-3" /> Sukses
+                        <span
+                            v-if="selectedPayment.status === 'paid'"
+                            class="text-green-650 inline-flex items-center gap-1 rounded-full bg-green-500/10 px-2.5 py-0.5 text-xs font-semibold dark:text-green-400"
+                        >
+                            <CheckCircle2 class="h-3 w-3" /> Sukses
                         </span>
-                        <span 
-                            v-else-if="selectedPayment.status === 'cancelled'" 
-                            class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-500/10 text-red-650 dark:text-red-400"
+                        <span
+                            v-else-if="selectedPayment.status === 'cancelled'"
+                            class="text-red-650 inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2.5 py-0.5 text-xs font-semibold dark:text-red-400"
                         >
-                            <XCircle class="w-3 h-3" /> Dibatalkan
+                            <XCircle class="h-3 w-3" /> Dibatalkan
                         </span>
-                        <span 
-                            v-else 
-                            class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-yellow-500/10 text-yellow-650 dark:text-yellow-400"
+                        <span
+                            v-else
+                            class="text-yellow-650 inline-flex items-center gap-1 rounded-full bg-yellow-500/10 px-2.5 py-0.5 text-xs font-semibold dark:text-yellow-400"
                         >
-                            <AlertCircle class="w-3 h-3" /> Pending
+                            <AlertCircle class="h-3 w-3" /> Pending
                         </span>
                     </div>
-                    <div class="flex items-center justify-between border-t border-zinc-200 dark:border-zinc-800 pt-2.5">
-                        <span class="text-xs text-muted-foreground">Waktu Bayar</span>
+                    <div
+                        class="flex items-center justify-between border-t border-zinc-200 pt-2.5 dark:border-zinc-800"
+                    >
+                        <span class="text-xs text-muted-foreground"
+                            >Waktu Bayar</span
+                        >
                         <span class="text-xs font-medium">
-                            {{ formatDateTime(selectedPayment.paid_at || selectedPayment.created_at) }}
+                            {{
+                                formatDateTime(
+                                    selectedPayment.paid_at ||
+                                        selectedPayment.created_at,
+                                )
+                            }}
                         </span>
                     </div>
-                    <div class="flex items-center justify-between border-t border-zinc-200 dark:border-zinc-800 pt-2.5">
-                        <span class="text-xs text-muted-foreground">Metode Pembayaran</span>
+                    <div
+                        class="flex items-center justify-between border-t border-zinc-200 pt-2.5 dark:border-zinc-800"
+                    >
+                        <span class="text-xs text-muted-foreground"
+                            >Metode Pembayaran</span
+                        >
                         <span class="text-xs font-bold capitalize">
-                            {{ selectedPayment.payment_method ? selectedPayment.payment_method.replace('_', ' ') : '-' }}
+                            {{
+                                selectedPayment.payment_method
+                                    ? selectedPayment.payment_method.replace(
+                                          '_',
+                                          ' ',
+                                      )
+                                    : '-'
+                            }}
                         </span>
                     </div>
                 </div>
 
                 <!-- Customer Info -->
                 <div class="space-y-2">
-                    <h4 class="text-xs font-bold uppercase tracking-wider text-muted-foreground">Pelanggan / Member</h4>
-                    <div class="flex items-center gap-3 p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
-                        <div class="w-9 h-9 rounded-full bg-[#a3e635]/10 border border-[#a3e635]/20 flex items-center justify-center text-[#a3e635] font-bold text-xs">
-                            <User class="w-4 h-4" />
+                    <h4
+                        class="text-xs font-bold tracking-wider text-muted-foreground uppercase"
+                    >
+                        Pelanggan / Member
+                    </h4>
+                    <div
+                        class="flex items-center gap-3 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900"
+                    >
+                        <div
+                            class="flex h-9 w-9 items-center justify-center rounded-full border border-[#a3e635]/20 bg-[#a3e635]/10 text-xs font-bold text-[#a3e635]"
+                        >
+                            <User class="h-4 w-4" />
                         </div>
                         <div>
-                            <p class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                                {{ selectedPayment.customer?.name || 'Umum / Walk-in' }}
+                            <p
+                                class="text-sm font-semibold text-zinc-900 dark:text-zinc-100"
+                            >
+                                {{
+                                    selectedPayment.customer?.name ||
+                                    'Umum / Walk-in'
+                                }}
                             </p>
-                            <p class="text-xs text-muted-foreground mt-0.5">
-                                {{ selectedPayment.customer?.phone || 'Tanpa Kontak Telepon' }}
+                            <p class="mt-0.5 text-xs text-muted-foreground">
+                                {{
+                                    selectedPayment.customer?.phone ||
+                                    'Tanpa Kontak Telepon'
+                                }}
                             </p>
                         </div>
                     </div>
@@ -615,10 +822,18 @@ onMounted(() => {
 
                 <!-- Items Breakdown -->
                 <div class="space-y-3.5">
-                    <h4 class="text-xs font-bold uppercase tracking-wider text-muted-foreground">Detail Produk / Paket</h4>
-                    <div class="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden divide-y divide-zinc-200 dark:divide-zinc-800">
+                    <h4
+                        class="text-xs font-bold tracking-wider text-muted-foreground uppercase"
+                    >
+                        Detail Produk / Paket
+                    </h4>
+                    <div
+                        class="divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900"
+                    >
                         <!-- Heading row -->
-                        <div class="p-3 bg-zinc-50 dark:bg-zinc-950/20 text-xs font-bold flex items-center justify-between text-muted-foreground">
+                        <div
+                            class="flex items-center justify-between bg-zinc-50 p-3 text-xs font-bold text-muted-foreground dark:bg-zinc-950/20"
+                        >
                             <span>Nama Item</span>
                             <div class="flex items-center gap-6">
                                 <span>Qty</span>
@@ -627,13 +842,15 @@ onMounted(() => {
                         </div>
 
                         <!-- Item list -->
-                        <div 
-                            v-for="item in selectedPayment.items" 
+                        <div
+                            v-for="item in selectedPayment.items"
                             :key="item.id"
-                            class="p-3.5 text-sm flex items-center justify-between hover:bg-zinc-50/40 dark:hover:bg-zinc-950/10 transition"
+                            class="flex items-center justify-between p-3.5 text-sm transition hover:bg-zinc-50/40 dark:hover:bg-zinc-950/10"
                         >
                             <div class="flex flex-col gap-0.5">
-                                <span class="font-semibold text-zinc-900 dark:text-zinc-100">
+                                <span
+                                    class="font-semibold text-zinc-900 dark:text-zinc-100"
+                                >
                                     {{ item.product?.name || 'Produk' }}
                                 </span>
                                 <span class="text-xs text-muted-foreground">
@@ -641,19 +858,27 @@ onMounted(() => {
                                 </span>
                             </div>
                             <div class="flex items-center gap-6">
-                                <span class="text-xs font-bold bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded text-zinc-700 dark:text-zinc-300">
+                                <span
+                                    class="rounded bg-zinc-100 px-2 py-0.5 text-xs font-bold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                                >
                                     {{ item.quantity }}x
                                 </span>
-                                <span class="w-24 text-right font-bold text-zinc-950 dark:text-zinc-100">
+                                <span
+                                    class="w-24 text-right font-bold text-zinc-950 dark:text-zinc-100"
+                                >
                                     {{ formatRupiah(item.subtotal) }}
                                 </span>
                             </div>
                         </div>
 
                         <!-- Total row -->
-                        <div class="p-4 bg-zinc-50 dark:bg-zinc-950/20 flex items-center justify-between font-bold text-zinc-900 dark:text-zinc-100 border-t-2 border-zinc-200 dark:border-zinc-850">
+                        <div
+                            class="dark:border-zinc-850 flex items-center justify-between border-t-2 border-zinc-200 bg-zinc-50 p-4 font-bold text-zinc-900 dark:bg-zinc-950/20 dark:text-zinc-100"
+                        >
                             <span>Total Seluruhnya</span>
-                            <span class="text-lg font-extrabold text-[#a3e635] tracking-tight">
+                            <span
+                                class="text-lg font-extrabold tracking-tight text-[#a3e635]"
+                            >
                                 {{ formatRupiah(selectedPayment.total_amount) }}
                             </span>
                         </div>
@@ -661,22 +886,22 @@ onMounted(() => {
                 </div>
             </div>
 
-            <DialogFooter class="flex flex-col sm:flex-row gap-2 mt-4">
+            <DialogFooter class="mt-4 flex flex-col gap-2 sm:flex-row">
                 <!-- Admin cancel option -->
-                <Button 
-                    v-if="isAdmin && selectedPayment?.status === 'paid'" 
+                <Button
+                    v-if="isAdmin && selectedPayment?.status === 'paid'"
                     variant="destructive"
                     @click="openCancelConfirmation"
-                    class="rounded-xl flex items-center gap-2 order-2 sm:order-1"
+                    class="order-2 flex items-center gap-2 rounded-xl sm:order-1"
                 >
-                    <XCircle class="w-4 h-4" />
+                    <XCircle class="h-4 w-4" />
                     Batalkan Transaksi
                 </Button>
-                
-                <Button 
+
+                <Button
                     variant="outline"
                     @click="isDetailOpen = false"
-                    class="rounded-xl border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900 flex-1 order-1 sm:order-2"
+                    class="order-1 flex-1 rounded-xl border-zinc-200 hover:bg-zinc-50 sm:order-2 dark:border-zinc-800 dark:hover:bg-zinc-900"
                 >
                     Tutup
                 </Button>
@@ -685,47 +910,73 @@ onMounted(() => {
     </Dialog>
 
     <!-- Confirmation Cancel Payment Dialog -->
-    <Dialog :open="isCancelConfirmOpen" @update:open="isCancelConfirmOpen = $event">
-        <DialogContent class="max-w-md rounded-2xl border-zinc-200 dark:border-zinc-800">
+    <Dialog
+        :open="isCancelConfirmOpen"
+        @update:open="isCancelConfirmOpen = $event"
+    >
+        <DialogContent
+            class="max-w-md rounded-2xl border-zinc-200 dark:border-zinc-800"
+        >
             <DialogHeader class="text-center sm:text-left">
-                <DialogTitle class="text-lg font-bold text-red-650 flex items-center gap-2 justify-center sm:justify-start">
-                    <AlertCircle class="w-5 h-5 text-red-500" />
+                <DialogTitle
+                    class="text-red-650 flex items-center justify-center gap-2 text-lg font-bold sm:justify-start"
+                >
+                    <AlertCircle class="h-5 w-5 text-red-500" />
                     Konfirmasi Pembatalan Transaksi
                 </DialogTitle>
             </DialogHeader>
 
-            <div class="space-y-4 my-2 text-zinc-800 dark:text-zinc-200 text-center sm:text-left">
+            <div
+                class="my-2 space-y-4 text-center text-zinc-800 sm:text-left dark:text-zinc-200"
+            >
                 <p class="text-sm">
-                    Apakah Anda yakin ingin membatalkan transaksi dengan nomor invoice 
-                    <strong class="font-mono text-zinc-950 dark:text-zinc-100">{{ selectedPayment?.invoice_number }}</strong>?
+                    Apakah Anda yakin ingin membatalkan transaksi dengan nomor
+                    invoice
+                    <strong
+                        class="font-mono text-zinc-950 dark:text-zinc-100"
+                        >{{ selectedPayment?.invoice_number }}</strong
+                    >?
                 </p>
-                <div class="p-3 bg-red-500/10 border border-red-500/20 rounded-xl flex items-start gap-3 text-red-650 dark:text-red-400 text-xs">
-                    <XCircle class="w-4 h-4 shrink-0 mt-0.5" />
+                <div
+                    class="text-red-650 flex items-start gap-3 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs dark:text-red-400"
+                >
+                    <XCircle class="mt-0.5 h-4 w-4 shrink-0" />
                     <div>
-                        <strong class="font-semibold block mb-0.5">Peringatan:</strong>
-                        Tindakan ini tidak dapat dibatalkan. Mengubah status transaksi menjadi dibatalkan akan memotong total omset pendapatan harian.
+                        <strong class="mb-0.5 block font-semibold"
+                            >Peringatan:</strong
+                        >
+                        Tindakan ini tidak dapat dibatalkan. Mengubah status
+                        transaksi menjadi dibatalkan akan memotong total omset
+                        pendapatan harian.
                     </div>
                 </div>
             </div>
 
-            <DialogFooter class="flex flex-col sm:flex-row gap-2 mt-4">
-                <Button 
+            <DialogFooter class="mt-4 flex flex-col gap-2 sm:flex-row">
+                <Button
                     variant="ghost"
-                    @click="isCancelConfirmOpen = false; isDetailOpen = true;"
-                    class="rounded-xl border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900"
+                    @click="
+                        isCancelConfirmOpen = false;
+                        isDetailOpen = true;
+                    "
+                    class="rounded-xl border-zinc-200 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
                     :disabled="isSubmittingCancel"
                 >
                     Kembali
                 </Button>
-                <Button 
+                <Button
                     variant="destructive"
                     @click="cancelPayment"
-                    class="rounded-xl flex items-center gap-2"
+                    class="flex items-center gap-2 rounded-xl"
                     :disabled="isSubmittingCancel"
                 >
-                    <span v-if="isSubmittingCancel" class="inline-block animate-pulse">Memproses...</span>
+                    <span
+                        v-if="isSubmittingCancel"
+                        class="inline-block animate-pulse"
+                        >Memproses...</span
+                    >
                     <span v-else class="flex items-center gap-2">
-                        <XCircle class="w-4 h-4" />
+                        <XCircle class="h-4 w-4" />
                         Ya, Batalkan Transaksi
                     </span>
                 </Button>

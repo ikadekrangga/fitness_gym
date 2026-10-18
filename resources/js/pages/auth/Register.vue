@@ -13,7 +13,8 @@ import { store } from '@/routes/register';
 defineOptions({
     layout: {
         title: 'Registrasi Akun Staf/Admin',
-        description: 'Masukkan detail akun Anda di bawah ini untuk mendaftarkan akun baru',
+        description:
+            'Masukkan detail akun Anda di bawah ini untuk mendaftarkan akun baru',
     },
 });
 </script>
@@ -40,7 +41,7 @@ defineOptions({
                     autocomplete="name"
                     name="name"
                     placeholder="Nama Lengkap Staf/Admin"
-                    class="rounded-xl bg-zinc-950/80 border-zinc-800 text-zinc-100 placeholder:text-zinc-600 focus-visible:ring-[#a3e635] transition"
+                    class="rounded-xl border-zinc-800 bg-zinc-950/80 text-zinc-100 transition placeholder:text-zinc-600 focus-visible:ring-[#a3e635]"
                 />
                 <InputError :message="errors.name" />
             </div>
@@ -56,7 +57,7 @@ defineOptions({
                     autocomplete="email"
                     name="email"
                     placeholder="email@example.com"
-                    class="rounded-xl bg-zinc-950/80 border-zinc-800 text-zinc-100 placeholder:text-zinc-600 focus-visible:ring-[#a3e635] transition"
+                    class="rounded-xl border-zinc-800 bg-zinc-950/80 text-zinc-100 transition placeholder:text-zinc-600 focus-visible:ring-[#a3e635]"
                 />
                 <InputError :message="errors.email" />
             </div>
@@ -71,14 +72,16 @@ defineOptions({
                     autocomplete="new-password"
                     name="password"
                     placeholder="Minimal 8 karakter"
-                    class="rounded-xl bg-zinc-950/80 border-zinc-800 text-zinc-100 placeholder:text-zinc-600 focus-visible:ring-[#a3e635] transition"
+                    class="rounded-xl border-zinc-800 bg-zinc-950/80 text-zinc-100 transition placeholder:text-zinc-600 focus-visible:ring-[#a3e635]"
                 />
                 <InputError :message="errors.password" />
             </div>
 
             <!-- Confirm Password -->
             <div class="grid gap-2">
-                <Label for="password_confirmation" class="text-zinc-300">Konfirmasi Kata Sandi</Label>
+                <Label for="password_confirmation" class="text-zinc-300"
+                    >Konfirmasi Kata Sandi</Label
+                >
                 <PasswordInput
                     id="password_confirmation"
                     required
@@ -86,7 +89,7 @@ defineOptions({
                     autocomplete="new-password"
                     name="password_confirmation"
                     placeholder="Ulangi kata sandi"
-                    class="rounded-xl bg-zinc-950/80 border-zinc-800 text-zinc-100 placeholder:text-zinc-600 focus-visible:ring-[#a3e635] transition"
+                    class="rounded-xl border-zinc-800 bg-zinc-950/80 text-zinc-100 transition placeholder:text-zinc-600 focus-visible:ring-[#a3e635]"
                 />
                 <InputError :message="errors.password_confirmation" />
             </div>
@@ -94,7 +97,7 @@ defineOptions({
             <!-- Submit button -->
             <Button
                 type="submit"
-                class="mt-3 w-full bg-[#a3e635] text-black hover:bg-[#8ecb2d] font-bold py-5 rounded-xl shadow-[0_0_15px_rgba(163,230,53,0.15)] flex items-center justify-center gap-2 transition disabled:opacity-50"
+                class="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#a3e635] py-5 font-bold text-black shadow-[0_0_15px_rgba(163,230,53,0.15)] transition hover:bg-[#8ecb2d] disabled:opacity-50"
                 tabindex="5"
                 :disabled="processing"
                 data-test="register-user-button"
@@ -107,9 +110,9 @@ defineOptions({
         <!-- Redirect to Login -->
         <div class="text-center text-xs text-zinc-400">
             Sudah memiliki akun?
-            <TextLink 
-                :href="login()" 
-                class="text-[#a3e635] hover:underline font-semibold ml-1"
+            <TextLink
+                :href="login()"
+                class="ml-1 font-semibold text-[#a3e635] hover:underline"
                 :tabindex="6"
             >
                 Masuk ke Sistem

@@ -15,7 +15,8 @@ import { request } from '@/routes/password';
 defineOptions({
     layout: {
         title: 'Masuk Ke Akun Anda',
-        description: 'Masukkan email dan kata sandi Anda untuk mengakses kasir/admin',
+        description:
+            'Masukkan email dan kata sandi Anda untuk mengakses kasir/admin',
     },
 });
 
@@ -31,7 +32,7 @@ defineProps<{
 
     <div
         v-if="status"
-        class="mb-4 text-center text-sm font-medium text-[#a3e635] bg-[#a3e635]/10 border border-[#a3e635]/25 p-3 rounded-xl"
+        class="mb-4 rounded-xl border border-[#a3e635]/25 bg-[#a3e635]/10 p-3 text-center text-sm font-medium text-[#a3e635]"
     >
         {{ status }}
     </div>
@@ -55,7 +56,7 @@ defineProps<{
                     :tabindex="1"
                     autocomplete="email"
                     placeholder="email@example.com"
-                    class="rounded-xl bg-zinc-950/80 border-zinc-800 text-zinc-100 placeholder:text-zinc-600 focus-visible:ring-[#a3e635] focus-visible:border-[#a3e635] transition"
+                    class="rounded-xl border-zinc-800 bg-zinc-950/80 text-zinc-100 transition placeholder:text-zinc-600 focus-visible:border-[#a3e635] focus-visible:ring-[#a3e635]"
                 />
                 <InputError :message="errors.email" />
             </div>
@@ -63,11 +64,13 @@ defineProps<{
             <!-- Password -->
             <div class="grid gap-2">
                 <div class="flex items-center justify-between">
-                    <Label for="password" class="text-zinc-300">Kata Sandi</Label>
+                    <Label for="password" class="text-zinc-300"
+                        >Kata Sandi</Label
+                    >
                     <TextLink
                         v-if="canResetPassword"
                         :href="request()"
-                        class="text-xs text-zinc-400 hover:text-[#a3e635] transition"
+                        class="text-xs text-zinc-400 transition hover:text-[#a3e635]"
                         :tabindex="5"
                     >
                         Lupa password?
@@ -80,19 +83,22 @@ defineProps<{
                     :tabindex="2"
                     autocomplete="current-password"
                     placeholder="Password Anda"
-                    class="rounded-xl bg-zinc-950/80 border-zinc-800 text-zinc-100 placeholder:text-zinc-600 focus-visible:ring-[#a3e635] transition"
+                    class="rounded-xl border-zinc-800 bg-zinc-950/80 text-zinc-100 transition placeholder:text-zinc-600 focus-visible:ring-[#a3e635]"
                 />
                 <InputError :message="errors.password" />
             </div>
 
             <!-- Remember me -->
             <div class="flex items-center justify-between">
-                <Label for="remember" class="flex items-center space-x-3 cursor-pointer select-none text-zinc-400 hover:text-zinc-300 transition">
-                    <Checkbox 
-                        id="remember" 
-                        name="remember" 
-                        :tabindex="3" 
-                        class="border-zinc-700 data-[state=checked]:bg-[#a3e635] data-[state=checked]:text-black rounded"
+                <Label
+                    for="remember"
+                    class="flex cursor-pointer items-center space-x-3 text-zinc-400 transition select-none hover:text-zinc-300"
+                >
+                    <Checkbox
+                        id="remember"
+                        name="remember"
+                        :tabindex="3"
+                        class="rounded border-zinc-700 data-[state=checked]:bg-[#a3e635] data-[state=checked]:text-black"
                     />
                     <span class="text-xs">Ingat saya di perangkat ini</span>
                 </Label>
@@ -101,7 +107,7 @@ defineProps<{
             <!-- Submit button -->
             <Button
                 type="submit"
-                class="mt-4 w-full bg-[#a3e635] text-black hover:bg-[#8ecb2d] font-bold py-5 rounded-xl shadow-[0_0_15px_rgba(163,230,53,0.15)] flex items-center justify-center gap-2 transition disabled:opacity-50"
+                class="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#a3e635] py-5 font-bold text-black shadow-[0_0_15px_rgba(163,230,53,0.15)] transition hover:bg-[#8ecb2d] disabled:opacity-50"
                 :tabindex="4"
                 :disabled="processing"
                 data-test="login-button"
@@ -112,12 +118,14 @@ defineProps<{
         </div>
 
         <!-- Register redirect -->
-        <div
-            class="text-center text-xs text-zinc-400"
-            v-if="canRegister"
-        >
+        <div class="text-center text-xs text-zinc-400" v-if="canRegister">
             Belum memiliki akun?
-            <TextLink :href="register()" :tabindex="5" class="text-[#a3e635] hover:underline font-semibold ml-1">Daftar Akun Baru</TextLink>
+            <TextLink
+                :href="register()"
+                :tabindex="5"
+                class="ml-1 font-semibold text-[#a3e635] hover:underline"
+                >Daftar Akun Baru</TextLink
+            >
         </div>
     </Form>
 </template>
