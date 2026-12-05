@@ -16,7 +16,7 @@ class DatabaseSeeder extends Seeder
         // User::factory(10)->create();
 
         // Seed Administrator / Gym Owner
-        User::factory()->create([
+        User::factory()->admin()->create([
             'name' => 'Admin Owner',
             'email' => 'admin@nrgym.com',
             'role' => 'admin',
@@ -32,6 +32,6 @@ class DatabaseSeeder extends Seeder
         ]);
 
         // Seed Products & Product Categories
-        $this->call(ProductSeeder::class);
+        $this->call([ProductSeeder::class, VoucherSeeder::class]);
     }
 }
