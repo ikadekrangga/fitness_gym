@@ -2,55 +2,84 @@ name: tests
 
 on:
   push:
-    branches:
-      - develop
-      - main
-      - master
-      - workos
+    branches: [main, develop]
   pull_request:
-    branches:
-      - develop
-      - main
-      - master
-      - workos
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
-  ci:
+  pest:
+    name: Pest (PHP ${{ matrix.php-version }}, PostgreSQL)
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         php-version: ['8.4', '8.5']
 
+    # Same database engine as production, so PostgreSQL-specific behaviour
+    # (constraints, ILIKE, locking) is exercised by the test suite.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: nr_gym_testing
+          POSTGRES_USER: nrgym
+          POSTGRES_PASSWORD: secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nrgym -d nr_gym_testing"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: nr_gym_testing
+      DB_USERNAME: nrgym
+      DB_PASSWORD: secret
+
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
+      - uses: actions/checkout@v6
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php-version }}
+          extensions: pdo_pgsql, mbstring, bcmath, intl
           tools: composer:v2
-          coverage: xdebug
+          coverage: none
 
       - name: Setup Node
         uses: actions/setup-node@v6
         with:
           node-version: '22'
+          cache: npm
 
-      - name: Install Node Dependencies
-        run: npm i
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
 
-      - name: Install Dependencies
-        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+      - name: Install Node dependencies
+        run: npm ci
 
-      - name: Copy Environment File
-        run: cp .env.example .env
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
 
-      - name: Generate Application Key
-        run: php artisan key:generate
-
-      - name: Build Assets
+      - name: Build assets
         run: npm run build
 
-      - name: Tests
+      - name: Migrations run and roll back cleanly
+        run: |
+          php artisan migrate --force
+          php artisan migrate:rollback --force --step=3
+          php artisan migrate --force
+
+      - name: Run tests
         run: ./vendor/bin/pest
