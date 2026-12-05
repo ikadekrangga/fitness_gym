@@ -2,116 +2,94 @@
 
 namespace App\Services;
 
+use App\Enums\CheckInAction;
+use App\Enums\PaymentMethod;
+use App\Exceptions\BusinessRuleException;
 use App\Models\Customer;
+use App\Models\Membership;
+use App\Models\Payment;
 use App\Models\Product;
+use App\Models\User;
+use App\Models\Visit;
+use Illuminate\Support\Facades\DB;
 
+/**
+ * Front-desk check-in (menu Presensi).
+ *
+ * visit               -> customer must already have an active membership.
+ * register_membership -> customer has no active membership; buys one, then checks in.
+ * renew_membership    -> customer buys another period (queued after the current one), then checks in.
+ *
+ * Payment, membership and visit are written in ONE transaction: either all
+ * succeed or nothing is saved.
+ */
 class CheckInService
 {
-    protected $membershipService;
-    protected $paymentService;
-    protected $visitService;
-
     public function __construct(
-        MembershipService $membershipService,
-        PaymentService $paymentService,
-        VisitService $visitService
-    ) {
+        private readonly MembershipService $memberships,
+        private readonly PaymentService $payments,
+        private readonly VisitService $visits,
+    ) {}
 
-        $this->membershipService =
-            $membershipService;
-
-        $this->paymentService =
-            $paymentService;
-
-        $this->visitService =
-            $visitService;
-    }
-
+    /**
+     * @return array{visit: Visit, membership: Membership, payment: Payment|null}
+     */
     public function checkIn(
-        $customerId,
-        $productId,
-        $paymentMethod,
-        $action
-    ) {
+        Customer $customer,
+        CheckInAction $action,
+        ?User $staff,
+        ?int $productId = null,
+        ?PaymentMethod $method = null,
+        ?string $voucherCode = null,
+    ): array {
+        return DB::transaction(function () use ($customer, $action, $staff, $productId, $method, $voucherCode) {
+            // Serialize check-ins for the same customer (double-click, two desks).
+            Customer::query()->whereKey($customer->id)->lockForUpdate()->first();
 
-        $customer =
-            Customer::findOrFail($customerId);
+            $active = $this->memberships->activeFor($customer);
+            $openVisit = $this->visits->openVisitToday($customer);
+            $payment = null;
 
-        $product =
-            Product::findOrFail($productId);
+            if ($action === CheckInAction::Visit) {
+                if (! $active) {
+                    throw new BusinessRuleException('Pelanggan tidak memiliki membership aktif. Pilih daftar atau perpanjang membership.');
+                }
+                if ($openVisit) {
+                    throw new BusinessRuleException('Pelanggan sudah check-in hari ini dan belum check-out.');
+                }
+            }
 
-        /**
-         * ACTIVE MEMBERSHIP
-         */
-        $membership = $this->membershipService->getActiveMembership($customer);
-        if ($membership) {
-            return $this->visitService->createVisit(
-                $customer,
-                $membership
-            );
-        }
+            if ($action === CheckInAction::RegisterMembership && $active) {
+                throw new BusinessRuleException('Pelanggan masih memiliki membership aktif. Gunakan perpanjang membership.');
+            }
 
-        /**
-         * REGISTER NEW MEMBERSHIP
-         */
-        if (
-            $action == 'register_membership'
-        ) {
+            if ($action !== CheckInAction::Visit) {
+                $product = Product::query()->findOrFail($productId);
 
-            $this->paymentService
-                ->createPayment(
-                    $customer,
-                    $product,
-                    $paymentMethod
+                if (! $product->type->isMembership()) {
+                    throw new BusinessRuleException('Produk yang dipilih bukan paket membership.');
+                }
+
+                $payment = $this->payments->checkout(
+                    customer: $customer,
+                    items: [['product_id' => $product->id, 'quantity' => 1, 'voucher_code' => $voucherCode]],
+                    method: $method,
+                    cashier: $staff,
+                    allowMembership: true,
                 );
 
-            $membership =
-                $this->membershipService
-                    ->createMembership(
-                        $customer,
-                        $product
-                    );
+                $period = $this->memberships->createPeriod($customer, $product, $payment);
+                $active ??= $period;
+            }
 
-            return $this->visitService
-                ->createVisit(
-                    $customer,
-                    $membership
-                );
-        }
+            // Renewing while already inside the gym must not create a second visit.
+            $visit = $openVisit ?? $this->visits->record($customer, $active, $staff);
 
-        /**
-         * RENEW MEMBERSHIP
-         */
-        if (
-            $action == 'renew_membership'
-        ) {
-
-            $this->paymentService
-                ->createPayment(
-                    $customer,
-                    $product,
-                    $paymentMethod
-                );
-
-            $membership =
-                $this->membershipService
-                    ->renewMembership(
-                        $customer,
-                        $product
-                    );
-
-            return $this->visitService
-                ->createVisit(
-                    $customer,
-                    $membership
-                );
-        }
-
-        /**
-         * CUSTOMER CANCEL
-         */
-        throw new \Exception(
-            'Customer batal gym!'
-        );
+            return [
+                'visit' => $visit->load(['customer', 'membership.product']),
+                'membership' => $active->load('product'),
+                'payment' => $payment,
+            ];
+        });
     }
 }

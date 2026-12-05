@@ -2,121 +2,96 @@
 
 namespace App\Services;
 
+use App\Enums\MembershipStatus;
+use App\Exceptions\BusinessRuleException;
+use App\Models\Customer;
 use App\Models\Membership;
+use App\Models\Payment;
 use App\Models\Product;
-use Illuminate\Support\Facades\DB;
+use Carbon\CarbonInterface;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 class MembershipService
 {
-    /**
-     * CREATE MEMBERSHIP
-     */
-    public function createMembership($customer, $product)
+    /** The membership granting access right now (started and not yet ended). */
+    public function activeFor(Customer $customer): ?Membership
     {
-        return DB::transaction(function () use ($customer, $product) {
-
-            return Membership::create([
-                'customer_id' => $customer->id,
-                'product_id'  => $product->id,
-                'duration'    => $product->duration,
-                'status'      => 'active',
-                'start_date'  => now(),
-                'end_date'    => now()->addDays($product->duration),
-            ]);
-        });
-    }
-
-
-    /**
-     * GET ACTIVE MEMBERSHIP
-     */
-    public function getActiveMembership($customer)
-    {
-        return Membership::where(
-            'customer_id',
-            $customer->id
-        )
-        ->where('status', 'active')
-        ->where('end_date', '>', now())
-        ->first();
-    }
-
-    /**
-     * UPDATE EXPIRED MEMBERSHIP
-     */
-    public function updateExpiredMembership($customer)
-    {
-        return Membership::where(
-            'customer_id',
-            $customer->id
-        )
-        ->where('status', 'active')
-        ->where('end_date', '<', now())
-        ->update([
-            'status' => 'inactive'
-        ]);
-    }
-
-    /**
-     * RENEW MEMBERSHIP
-     */
-    public function renewMembership($customer, $product)
-    {
-        return DB::transaction(function () use ($customer, $product) {
-
-            $membership = Membership::where(
-                'customer_id',
-                $customer->id
-            )
-            ->where('status', 'active')
+        return $customer->memberships()
+            ->where('status', MembershipStatus::Active)
+            ->where('start_date', '<=', now())
+            ->where('end_date', '>', now())
+            ->orderBy('start_date')
             ->first();
+    }
 
-            if ($membership) {
-                $baseDate = $membership->end_date->isPast() ? now() : $membership->end_date;
+    /** End of the last paid period, including renewals queued after the current one. */
+    public function coveredUntil(Customer $customer): ?CarbonInterface
+    {
+        $end = $customer->memberships()
+            ->where('status', MembershipStatus::Active)
+            ->where('end_date', '>', now())
+            ->max('end_date');
 
-                $membership->update([
-                    'end_date' => $baseDate->copy()->addDays($product->duration)
-                ]);
-
-                return $membership;
-            }
-
-            /**
-             * IF MEMBERSHIP ALREADY EXPIRED
-             */
-            return Membership::create([
-                'customer_id' => $customer->id,
-                'product_id'  => $product->id,
-                'duration'    => $product->duration,
-                'status'      => 'active',
-                'start_date'  => now(),
-                'end_date'    => now()->addDays($product->duration),
-            ]);
-        });
+        return $end ? now()->parse($end) : null;
     }
 
     /**
-     * CANCEL MEMBERSHIP
+     * Creates the membership period bought by $payment.
+     *
+     * A renewal never edits the existing row: it adds a new period that starts
+     * when the current coverage ends. Each period is linked to its payment, so
+     * cancelling a payment cancels exactly the period it paid for.
      */
-    public function cancelMembership($customer)
+    public function createPeriod(Customer $customer, Product $product, Payment $payment): Membership
     {
-        if (!$customer) {
-            throw new \Exception(
-                'Customer tidak ditemukan!'
-            );
+        if (! $product->type->isMembership() || ! $product->duration) {
+            throw new BusinessRuleException("{$product->name} bukan paket membership.");
         }
 
-        return Membership::where(
-            'customer_id',
-            $customer->id
-        )
-        ->where('status', 'active')
-        ->update([
-            'status' => 'cancelled'
+        $start = $this->coveredUntil($customer) ?? now();
+
+        return Membership::create([
+            'customer_id' => $customer->id,
+            'product_id' => $product->id,
+            'payment_id' => $payment->id,
+            'duration' => $product->duration,
+            'status' => MembershipStatus::Active,
+            'start_date' => $start,
+            'end_date' => $start->addDays($product->duration),
         ]);
     }
 
-    public function getAllMemberships(){
-        return Membership::all();
+    public function cancel(Membership $membership): Membership
+    {
+        if ($membership->status !== MembershipStatus::Active) {
+            throw new BusinessRuleException('Hanya membership aktif yang bisa dibatalkan.');
+        }
+
+        $membership->update(['status' => MembershipStatus::Cancelled]);
+
+        return $membership;
+    }
+
+    /** Marks memberships whose period has ended as inactive. Returns the number updated. */
+    public function expireLapsed(): int
+    {
+        return Membership::query()
+            ->where('status', MembershipStatus::Active)
+            ->where('end_date', '<=', now())
+            ->update(['status' => MembershipStatus::Inactive, 'updated_at' => now()]);
+    }
+
+    /** @param  array{status?: string, customer_id?: int, expiring_within_days?: int}  $filters */
+    public function paginate(array $filters, int $perPage): LengthAwarePaginator
+    {
+        return Membership::query()
+            ->with(['customer', 'product'])
+            ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
+            ->when($filters['customer_id'] ?? null, fn ($q, $id) => $q->where('customer_id', $id))
+            ->when($filters['expiring_within_days'] ?? null, fn ($q, $days) => $q
+                ->where('status', MembershipStatus::Active)
+                ->whereBetween('end_date', [now(), now()->addDays((int) $days)]))
+            ->orderByDesc('end_date')
+            ->paginate($perPage);
     }
 }

@@ -2,218 +2,222 @@
 
 namespace App\Services;
 
+use App\Enums\MembershipStatus;
+use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
+use App\Enums\VoucherClaimStatus;
+use App\Exceptions\BusinessRuleException;
+use App\Models\Customer;
 use App\Models\Payment;
-use App\Models\PaymentItem;
+use App\Models\Product;
+use App\Models\User;
+use App\Models\VoucherClaim;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
 class PaymentService
 {
+    public function __construct(
+        private readonly InvoiceNumberGenerator $invoices,
+        private readonly VoucherService $vouchers,
+    ) {}
+
     /**
-     * CREATE PAYMENT
+     * Records a paid sale atomically: validates products, stock and vouchers,
+     * issues the invoice number, decrements stock and redeems voucher claims.
+     * Any failure rolls back everything.
+     *
+     * @param  list<array{product_id: int, quantity: int, voucher_code?: string|null}>  $items
+     * @param  bool  $allowMembership  Only the check-in flow may sell membership packages,
+     *                                 because it also creates the membership period.
      */
-    public function createPayment($customer, $product, $paymentMethod)
-    {
-        return DB::transaction(function () use (
-            $customer,
-            $product,
-            $paymentMethod
-        ) {
+    public function checkout(
+        Customer $customer,
+        array $items,
+        PaymentMethod $method,
+        ?User $cashier,
+        bool $allowMembership = false,
+    ): Payment {
+        return DB::transaction(function () use ($customer, $items, $method, $cashier, $allowMembership) {
+            // Lock in a fixed order (by id) so concurrent sales cannot deadlock.
+            $products = Product::query()
+                ->whereIn('id', array_column($items, 'product_id'))
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
 
-            /**
-             * GENERATE INVOICE
-             */
-            $invoiceNumber = $this->generateInvoice();
+            $lines = [];
+            $usedClaimIds = [];
+            $subtotal = 0.0;
+            $discountTotal = 0.0;
 
-            /**
-             * CREATE PAYMENT
-             */
+            foreach ($items as $item) {
+                /** @var Product|null $product */
+                $product = $products->get($item['product_id']);
+                $quantity = (int) $item['quantity'];
+
+                if (! $product || ! $product->is_active) {
+                    throw new BusinessRuleException('Produk '.($product->name ?? "#{$item['product_id']}").' tidak aktif.');
+                }
+
+                if ($product->type->isMembership()) {
+                    if (! $allowMembership) {
+                        throw new BusinessRuleException('Paket membership dijual melalui menu Presensi (check-in).');
+                    }
+                    if ($quantity !== 1) {
+                        throw new BusinessRuleException('Paket membership hanya bisa dibeli 1 per transaksi.');
+                    }
+                }
+
+                $claim = empty($item['voucher_code'])
+                    ? null
+                    : $this->vouchers->lockRedeemableClaim($item['voucher_code'], $customer, $product);
+
+                if ($claim && in_array($claim->id, $usedClaimIds, true)) {
+                    throw new BusinessRuleException("Voucher {$item['voucher_code']} hanya bisa dipakai untuk satu produk.");
+                }
+                if ($claim) {
+                    $usedClaimIds[] = $claim->id;
+                }
+
+                if ($product->tracksStock()) {
+                    // A claim on this product already booked one unit for this customer.
+                    $ownBooking = $claim && $claim->voucher->product_id === $product->id ? 1 : 0;
+                    $available = $product->availableStock() + $ownBooking;
+
+                    if ($quantity > $available) {
+                        throw new BusinessRuleException("Stok {$product->name} tidak cukup (tersedia {$available}).");
+                    }
+                }
+
+                $price = (float) $product->price;
+                // One voucher discounts one unit.
+                $discount = $claim ? $claim->voucher->discountFor($price) : 0.0;
+                $lineTotal = round($price * $quantity - $discount, 2);
+
+                $subtotal += $price * $quantity;
+                $discountTotal += $discount;
+                $lines[] = compact('product', 'quantity', 'price', 'discount', 'lineTotal', 'claim');
+            }
+
             $payment = Payment::create([
-                'customer_id'   => $customer->id,
-                'invoice_number'=> $invoiceNumber,
-                'total_amount'  => $product->price,
-                'method'        => $paymentMethod,
-                'status'        => 'paid',
-                'paid_at'       => now(),
+                'customer_id' => $customer->id,
+                'user_id' => $cashier?->id,
+                'invoice_number' => $this->invoices->next(),
+                'method' => $method,
+                'subtotal_amount' => round($subtotal, 2),
+                'discount_amount' => round($discountTotal, 2),
+                'total_amount' => round($subtotal - $discountTotal, 2),
+                'status' => PaymentStatus::Paid,
+                'paid_at' => now(),
             ]);
 
-            /**
-             * CREATE PAYMENT ITEM
-             */
-            PaymentItem::create([
-                'payment_id' => $payment->id,
-                'product_id' => $product->id,
-                'quantity'   => 1,
-                'price'      => $product->price,
-                'subtotal'   => $product->price,
-            ]);
+            foreach ($lines as $line) {
+                $payment->items()->create([
+                    'product_id' => $line['product']->id,
+                    'voucher_claim_id' => $line['claim']?->id,
+                    'quantity' => $line['quantity'],
+                    'price' => $line['price'],
+                    'discount_amount' => $line['discount'],
+                    'subtotal' => $line['lineTotal'],
+                ]);
 
-            return $payment;
+                if ($line['product']->tracksStock()) {
+                    $line['product']->decrement('stock', $line['quantity']);
+                }
+
+                $line['claim']?->update([
+                    'status' => VoucherClaimStatus::Used,
+                    'used_at' => now(),
+                    'payment_id' => $payment->id,
+                ]);
+            }
+
+            return $payment->load(['items.product', 'customer', 'cashier']);
         });
     }
 
     /**
-     * CALCULATE TOTAL PAYMENT
+     * Admin cancels a paid transaction: restores stock, cancels the membership
+     * period it paid for and gives back voucher claims that are still valid.
      */
-    public function calculateTotal($paymentId)
+    public function cancel(Payment $payment, User $admin, ?string $reason = null): Payment
     {
-        $payment = Payment::find($paymentId);
+        return DB::transaction(function () use ($payment, $admin, $reason) {
+            $payment = Payment::query()->with('items.product')->lockForUpdate()->findOrFail($payment->id);
 
-        if (!$payment) {
-            throw new \Exception(
-                'Payment tidak ditemukan!'
-            );
-        }
-
-        $total = PaymentItem::where(
-            'payment_id',
-            $paymentId
-        )->sum('subtotal');
-
-        $payment->update([
-            'total_amount' => $total
-        ]);
-
-        return $payment;
-    }
-
-    /**
-     * CANCEL PAYMENT
-     */
-    public function cancelPayment($paymentId)
-    {
-        $payment = Payment::where(
-            'id',
-            $paymentId
-        )
-        ->where('status', 'paid')
-        ->first();
-
-        if (!$payment) {
-            throw new \Exception(
-                'Pembayaran tidak ditemukan!'
-            );
-        }
-
-        $payment->update([
-            'status' => 'cancelled'
-        ]);
-
-        return $payment;
-    }
-
-    /**
-     * GET CUSTOMER PAYMENTS
-     */
-    public function getCustomerPayments($customerId)
-    {
-        return Payment::where(
-            'customer_id',
-            $customerId
-        )->get();
-    }
-
-    public function generateInvoice()
-    {
-        $today = now()->format('Ymd');
-
-        $latestPayment = Payment::whereDate('created_at', today())
-            ->latest('id')
-            ->first();
-
-        $nextSequence = 1;
-        if ($latestPayment && $latestPayment->invoice_number) {
-            $parts = explode('-', $latestPayment->invoice_number);
-            if (count($parts) === 3) {
-                $nextSequence = intval($parts[2]) + 1;
+            if ($payment->status !== PaymentStatus::Paid) {
+                throw new BusinessRuleException('Hanya transaksi berstatus lunas yang bisa dibatalkan.');
             }
-        }
 
-        $sequence = str_pad($nextSequence, 4, '0', STR_PAD_LEFT);
+            foreach ($payment->items as $item) {
+                if ($item->product?->tracksStock()) {
+                    Product::withTrashed()->whereKey($item->product_id)->increment('stock', $item->quantity);
+                }
+            }
 
-        return 'INV-' . $today . '-' . $sequence;
-    }
+            // The membership period bought by this payment no longer grants access.
+            $payment->memberships()->update(['status' => MembershipStatus::Cancelled]);
 
-    public function getTodayRevenue()
-    {
-        return Payment::where(
-            'status',
-            'paid'
-        )
-        ->whereDate(
-            'paid_at',
-            today()
-        )
-        ->sum('total_amount');
+            VoucherClaim::query()->where('payment_id', $payment->id)->get()->each(
+                fn (VoucherClaim $claim) => $claim->update([
+                    'status' => $claim->expires_at->isFuture() ? VoucherClaimStatus::Claimed : VoucherClaimStatus::Expired,
+                    'used_at' => null,
+                    'payment_id' => null,
+                ])
+            );
+
+            $payment->update([
+                'status' => PaymentStatus::Cancelled,
+                'cancelled_at' => now(),
+                'cancelled_by' => $admin->id,
+                'cancel_reason' => $reason,
+            ]);
+
+            return $payment->load(['items.product', 'customer', 'cashier']);
+        });
     }
 
     /**
-     * GET TOTAL REVENUE
+     * @param  array{period?: string|null, date_from?: string|null, date_to?: string|null, search?: string|null,
+     *               status?: string|null, payment_method?: string|null, customer_id?: int|null}  $filters
      */
-    public function getTotalRevenue()
+    public function paginate(array $filters, int $perPage): LengthAwarePaginator
     {
-        return Payment::where(
-            'status',
-            'paid'
-        )->sum('total_amount');
+        $query = Payment::query()->with(['customer', 'items.product', 'cashier']);
+
+        match ($filters['period'] ?? null) {
+            'today' => $query->whereDate('paid_at', today()),
+            'week' => $query->whereBetween('paid_at', [now()->startOfWeek(), now()->endOfWeek()]),
+            'month' => $query->whereBetween('paid_at', [now()->startOfMonth(), now()->endOfMonth()]),
+            'custom' => $query->when(
+                ($filters['date_from'] ?? null) && ($filters['date_to'] ?? null),
+                fn ($q) => $q->whereBetween('paid_at', [
+                    now()->parse($filters['date_from'])->startOfDay(),
+                    now()->parse($filters['date_to'])->endOfDay(),
+                ]),
+            ),
+            default => null,
+        };
+
+        return $query
+            ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
+            ->when($filters['payment_method'] ?? null, fn ($q, $method) => $q->where('method', $method))
+            ->when($filters['customer_id'] ?? null, fn ($q, $id) => $q->where('customer_id', $id))
+            ->when($filters['search'] ?? null, fn ($q, $search) => $q->where(fn ($inner) => $inner
+                ->whereLike('invoice_number', "%{$search}%")
+                ->orWhereHas('customer', fn ($c) => $c->withTrashed()->whereLike('name', "%{$search}%"))))
+            ->orderByDesc('paid_at')
+            ->orderByDesc('id')
+            ->paginate($perPage);
     }
 
-    public function getAllPayments()
+    public function revenueOn(\DateTimeInterface $date): float
     {
-        return Payment::all();
-    }
-
-    public function getFilteredPayments($filter = null, $dateFrom = null, $dateTo = null, $search = null)
-    {
-        $query = Payment::with([
-            'customer',
-            'items.product',
-        ])->orderByDesc('paid_at');
-
-        // --- Date Filters ---
-        if ($filter === 'today') {
-            $query->whereDate('paid_at', today());
-        } elseif ($filter === 'week') {
-            $query->whereBetween('paid_at', [
-                now()->startOfWeek(),
-                now()->endOfWeek(),
-            ]);
-        } elseif ($filter === 'month') {
-            $query->whereMonth('paid_at', now()->month)
-                  ->whereYear('paid_at', now()->year);
-        } elseif ($filter === 'custom' && $dateFrom && $dateTo) {
-            $query->whereBetween('paid_at', [
-                \Carbon\Carbon::parse($dateFrom)->startOfDay(),
-                \Carbon\Carbon::parse($dateTo)->endOfDay(),
-            ]);
-        }
-
-        // --- Search Filter ---
-        if ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('invoice_number', 'ilike', '%' . $search . '%')
-                  ->orWhereHas('customer', function ($cq) use ($search) {
-                      $cq->where('name', 'ilike', '%' . $search . '%');
-                  });
-            });
-        }
-
-        return $query->get();
-    }
-
-    /**
-     * GET PAYMENT BY ID
-     */
-    public function getPaymentById($id)
-    {
-        $payment = Payment::with([
-            'customer',
-            'items.product.category',
-        ])->find($id);
-
-        if (!$payment) {
-            throw new \Exception('Pembayaran tidak ditemukan!');
-        }
-
-        return $payment;
+        return (float) Payment::query()
+            ->where('status', PaymentStatus::Paid)
+            ->whereDate('paid_at', $date)
+            ->sum('total_amount');
     }
 }
