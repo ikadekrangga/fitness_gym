@@ -2,16 +2,19 @@
 
 namespace App\Http\Controllers\Api\Portal;
 
+use App\Enums\ProductType;
 use App\Helpers\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Portal\UpdateProfileRequest;
 use App\Http\Resources\CustomerResource;
 use App\Http\Resources\MembershipResource;
 use App\Http\Resources\PaymentResource;
+use App\Http\Resources\ProductResource;
 use App\Http\Resources\VisitResource;
 use App\Http\Resources\VoucherClaimResource;
 use App\Http\Resources\VoucherResource;
 use App\Models\Customer;
+use App\Models\Product;
 use App\Models\Voucher;
 use App\Services\MembershipService;
 use App\Services\VoucherService;
@@ -54,9 +57,17 @@ class PortalController extends Controller
         ]);
     }
 
+    /** Membership packages shown in the "Perpanjang Keanggotaan" dialog. */
+    public function packages(): JsonResponse
+    {
+        $packages = Product::query()->active()->where('type', ProductType::Membership)->orderBy('duration')->get();
+
+        return ApiResponse::success(ProductResource::collection($packages), 'Paket membership.');
+    }
+
     public function visits(Request $request): JsonResponse
     {
-        $page = $this->customer($request)->visits()->latest('check_in_time')->paginate($this->perPage($request));
+        $page = $this->customer($request)->visits()->with(['membership.product', 'recorder'])->latest('check_in_time')->paginate($this->perPage($request));
 
         return ApiResponse::success(VisitResource::collection($page), 'Riwayat kunjungan.');
     }

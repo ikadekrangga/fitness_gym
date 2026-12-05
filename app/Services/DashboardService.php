@@ -18,6 +18,7 @@ class DashboardService
     {
         $summary = [
             'total_customers' => Customer::count(),
+            'new_customers_this_month' => Customer::where('created_at', '>=', now()->startOfMonth())->count(),
             'active_memberships' => Membership::query()
                 ->where('status', MembershipStatus::Active)
                 ->where('start_date', '<=', now())
@@ -29,6 +30,7 @@ class DashboardService
                 ->whereBetween('end_date', [now(), now()->addDays(config('gym.membership_expiring_days'))])
                 ->count(),
             'today_visits' => Visit::whereDate('check_in_time', today())->count(),
+            'yesterday_visits' => Visit::whereDate('check_in_time', today()->subDay())->count(),
             'low_stock_products' => Product::query()
                 ->active()
                 ->whereNotNull('stock')
@@ -38,6 +40,7 @@ class DashboardService
 
         if ($includeRevenue) {
             $summary['today_revenue'] = $this->payments->revenueOn(today());
+            $summary['yesterday_revenue'] = $this->payments->revenueOn(today()->subDay());
             $summary['total_revenue'] = (float) Payment::where('status', PaymentStatus::Paid)->sum('total_amount');
             $summary['revenue_last_7_days'] = collect(range(6, 0))
                 ->map(fn (int $daysAgo) => today()->subDays($daysAgo))

@@ -12,6 +12,8 @@ use App\Models\Customer;
 use App\Services\CustomerService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CustomerController extends Controller
 {
@@ -19,9 +21,45 @@ class CustomerController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $page = $this->customers->paginate($request->string('search')->trim()->value() ?: null, $this->perPage($request));
+        $page = $this->customers->paginate($this->filters($request), $this->perPage($request));
 
         return ApiResponse::success(CustomerResource::collection($page), 'Daftar pelanggan.');
+    }
+
+    public function stats(): JsonResponse
+    {
+        return ApiResponse::success($this->customers->stats(), 'Jumlah pelanggan per status.');
+    }
+
+    /** CSV of the current filter, streamed so large lists do not exhaust memory. */
+    public function export(Request $request): StreamedResponse
+    {
+        $rows = $this->customers->forExport($this->filters($request));
+
+        return response()->streamDownload(function () use ($rows) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Nama', 'Telepon', 'Email', 'Alamat', 'Paket aktif', 'Berlaku s/d']);
+            foreach ($rows as $customer) {
+                fputcsv($out, [
+                    $customer->name,
+                    $customer->phone,
+                    $customer->email,
+                    $customer->address,
+                    $customer->activeMembership?->product?->name,
+                    $customer->activeMembership?->end_date?->format('Y-m-d'),
+                ]);
+            }
+            fclose($out);
+        }, 'pelanggan-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv']);
+    }
+
+    private function filters(Request $request): array
+    {
+        return $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', Rule::in(['active', 'expiring', 'inactive'])],
+            'product_id' => ['nullable', 'integer'],
+        ]);
     }
 
     public function show(Customer $customer): JsonResponse
