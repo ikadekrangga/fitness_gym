@@ -1,6 +1,9 @@
 <?php
 
+use App\Models\Customer;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /*
@@ -47,4 +50,18 @@ expect()->extend('toBeOne', function () {
 function something()
 {
     // ..
+}
+
+/** Authenticate API requests as a fresh user with the given role (admin, staff, customer). */
+function actingAsRole(string $role): User
+{
+    $user = User::factory()->{$role}()->create();
+
+    if ($role === 'customer') {
+        Customer::factory()->create(['user_id' => $user->id, 'email' => $user->email]);
+    }
+
+    Sanctum::actingAs($user);
+
+    return $user;
 }
