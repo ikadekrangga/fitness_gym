@@ -1,66 +1,76 @@
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
-import InputError from '@/components/InputError.vue';
-import TextLink from '@/components/TextLink.vue';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
+import { Form, Link } from '@inertiajs/vue3';
+import { ArrowRight, Mail, UserRound } from 'lucide-vue-next';
+import { ref, watch } from 'vue';
+import NrButton from '@/components/nr/NrButton.vue';
+import NrField from '@/components/nr/NrField.vue';
+import NrIconChip from '@/components/nr/NrIconChip.vue';
+import NrModal from '@/components/nr/NrModal.vue';
 import { login } from '@/routes';
 import { email } from '@/routes/password';
 
 defineOptions({
     layout: {
-        title: 'Forgot password',
-        description: 'Enter your email to receive a password reset link',
+        title: 'Lupa kata sandi?',
+        description:
+            'Masukkan email akun Anda. Kami akan mengirim tautan untuk mengatur ulang kata sandi.',
     },
 });
 
-defineProps<{
-    status?: string;
-}>();
+const props = defineProps<{ status?: string }>();
+
+// Fortify returns a status message after the link is sent: show it as the "Cek email" dialog.
+const sent = ref(Boolean(props.status));
+watch(
+    () => props.status,
+    (value) => (sent.value = Boolean(value)),
+);
 </script>
 
 <template>
-    <Head title="Forgot password" />
-
-    <div
-        v-if="status"
-        class="mb-4 text-center text-sm font-medium text-green-600"
+    <Form
+        v-bind="email.form()"
+        v-slot="{ errors, processing }"
+        class="flex flex-col gap-5"
     >
-        {{ status }}
-    </div>
+        <NrField
+            id="email"
+            label="Email"
+            type="email"
+            name="email"
+            required
+            autofocus
+            autocomplete="off"
+            placeholder="nama@email.com"
+            :icon="Mail"
+            :error="errors.email"
+        />
+        <NrButton
+            type="submit"
+            block
+            :loading="processing"
+            data-test="email-password-reset-link-button"
+        >
+            <ArrowRight class="h-4 w-4" /> Kirim Tautan Reset
+        </NrButton>
+    </Form>
 
-    <div class="space-y-6">
-        <Form v-bind="email.form()" v-slot="{ errors, processing }">
-            <div class="grid gap-2">
-                <Label for="email">Email address</Label>
-                <Input
-                    id="email"
-                    type="email"
-                    name="email"
-                    autocomplete="off"
-                    autofocus
-                    placeholder="email@example.com"
-                />
-                <InputError :message="errors.email" />
-            </div>
+    <Link :href="login()">
+        <NrButton variant="outline" block
+            ><UserRound class="h-4 w-4" /> Kembali ke Masuk</NrButton
+        >
+    </Link>
 
-            <div class="my-6 flex items-center justify-start">
-                <Button
-                    class="w-full"
-                    :disabled="processing"
-                    data-test="email-password-reset-link-button"
-                >
-                    <Spinner v-if="processing" />
-                    Email password reset link
-                </Button>
-            </div>
-        </Form>
-
-        <div class="space-x-1 text-center text-sm text-muted-foreground">
-            <span>Or, return to</span>
-            <TextLink :href="login()">log in</TextLink>
+    <NrModal v-model:open="sent" :width="420" center>
+        <NrIconChip :icon="Mail" />
+        <div class="flex flex-col gap-1.5">
+            <h2 class="nr-h2">Cek email Anda</h2>
+            <p class="text-sm text-nr-muted">
+                {{ status }} Tautan berlaku 60 menit.
+            </p>
         </div>
-    </div>
+        <Link :href="login()" class="w-full"
+            ><NrButton block>Kembali ke Masuk</NrButton></Link
+        >
+    </NrModal>
 </template>

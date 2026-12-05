@@ -15,6 +15,7 @@ use App\Services\PaymentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PaymentController extends Controller
 {
@@ -22,6 +23,48 @@ class PaymentController extends Controller
 
     /** Also served at GET /payments/history (used by the Riwayat Transaksi page). */
     public function index(Request $request): JsonResponse
+    {
+        return ApiResponse::success(
+            PaymentResource::collection($this->payments->paginate($this->filters($request), $this->perPage($request))),
+            'Riwayat transaksi.',
+        );
+    }
+
+    public function summary(Request $request): JsonResponse
+    {
+        return ApiResponse::success($this->payments->summary($this->filters($request)), 'Ringkasan transaksi.');
+    }
+
+    /** "Unduh Laporan": CSV of the filtered transactions, one row per item. */
+    public function export(Request $request): StreamedResponse
+    {
+        $payments = $this->payments->forExport($this->filters($request));
+
+        return response()->streamDownload(function () use ($payments) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['No. Faktur', 'Waktu', 'Pelanggan', 'Produk', 'Jumlah', 'Harga', 'Diskon', 'Subtotal', 'Metode', 'Status', 'Kasir']);
+            foreach ($payments as $payment) {
+                foreach ($payment->items as $item) {
+                    fputcsv($out, [
+                        $payment->invoice_number,
+                        $payment->paid_at?->format('Y-m-d H:i'),
+                        $payment->customer?->name,
+                        $item->product?->name,
+                        $item->quantity,
+                        $item->price,
+                        $item->discount_amount,
+                        $item->subtotal,
+                        $payment->method->value,
+                        $payment->status->value,
+                        $payment->cashier?->name,
+                    ]);
+                }
+            }
+            fclose($out);
+        }, 'laporan-transaksi-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv']);
+    }
+
+    private function filters(Request $request): array
     {
         $filters = $request->validate([
             // `filter` is the legacy name of `period`.
@@ -36,10 +79,7 @@ class PaymentController extends Controller
         ]);
         $filters['period'] ??= $filters['filter'] ?? null;
 
-        return ApiResponse::success(
-            PaymentResource::collection($this->payments->paginate($filters, $this->perPage($request))),
-            'Riwayat transaksi.',
-        );
+        return $filters;
     }
 
     public function show(Payment $payment): JsonResponse

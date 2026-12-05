@@ -38,6 +38,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('dashboard', DashboardController::class)->name('api.dashboard');
 
         Route::get('customers', [CustomerController::class, 'index'])->name('api.customers.index');
+        Route::get('customers/stats', [CustomerController::class, 'stats'])->name('api.customers.stats');
+        Route::get('customers/export', [CustomerController::class, 'export'])->name('api.customers.export');
         Route::post('customers', [CustomerController::class, 'store'])->name('api.customers.store');
         Route::get('customers/{customer}', [CustomerController::class, 'show'])->name('api.customers.show');
         Route::get('customers/{customer}/payments', [CustomerController::class, 'payments'])->name('api.customers.payments');
@@ -59,6 +61,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('payments', [PaymentController::class, 'index'])->name('api.payments.index');
         Route::get('payments/history', [PaymentController::class, 'index'])->name('api.payments.history');
         Route::get('payments/revenue/today', [PaymentController::class, 'todayRevenue'])->name('api.payments.revenue-today');
+        Route::get('payments/summary', [PaymentController::class, 'summary'])->name('api.payments.summary');
+        Route::get('payments/export', [PaymentController::class, 'export'])->name('api.payments.export');
         Route::post('payments', [PaymentController::class, 'store'])->name('api.payments.store');
         Route::get('payments/{payment}', [PaymentController::class, 'show'])->name('api.payments.show');
 
@@ -112,6 +116,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('profile', [PortalController::class, 'profile'])->name('profile');
         Route::put('profile', [PortalController::class, 'updateProfile'])->name('profile.update');
         Route::get('membership', [PortalController::class, 'membership'])->name('membership');
+        Route::get('packages', [PortalController::class, 'packages'])->name('packages');
         Route::get('visits', [PortalController::class, 'visits'])->name('visits');
         Route::get('payments', [PortalController::class, 'payments'])->name('payments');
         Route::get('vouchers', [PortalController::class, 'vouchers'])->name('vouchers');
