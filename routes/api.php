@@ -1,301 +1,121 @@
 <?php
 
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CheckInController;
+use App\Http\Controllers\Api\CustomerController;
+use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\MembershipController;
+use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\Portal\PortalController;
+use App\Http\Controllers\Api\ProductCategoryController;
+use App\Http\Controllers\Api\ProductController;
+use App\Http\Controllers\Api\UserController;
+use App\Http\Controllers\Api\VisitController;
+use App\Http\Controllers\Api\VoucherController;
 use Illuminate\Support\Facades\Route;
 
-/**
- * CONTROLLERS
- */
-use App\Http\Controllers\AuthController;
-use App\Http\Controllers\CheckInController;
-use App\Http\Controllers\MembershipController;
-use App\Http\Controllers\VisitController;
-use App\Http\Controllers\CustomerController;
-use App\Http\Controllers\ProductController;
-use App\Http\Controllers\ProductCategoryController;
-use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\PaymentController;
-
 /*
 |--------------------------------------------------------------------------
-| PUBLIC ROUTES
+| Public
 |--------------------------------------------------------------------------
 */
+Route::middleware('throttle:login')->group(function () {
+    Route::post('login', [AuthController::class, 'login'])->name('api.login');
+    Route::post('register', [AuthController::class, 'register'])->name('api.register');
+});
 
-/**
- * AUTH
- */
-Route::post('/login', [
-    AuthController::class,
-    'login'
-]);
-
-Route::post('/register', [
-    AuthController::class,
-    'register'
-]);
-
-/*
-|--------------------------------------------------------------------------
-| PROTECTED ROUTES
-|--------------------------------------------------------------------------
-*/
-
-Route::middleware('auth:sanctum')
-->group(function () {
-
-    /**
-     * AUTH
-     */
-    Route::post('/logout', [
-        AuthController::class,
-        'logout'
-    ]);
-
-    Route::get('/me', [
-        AuthController::class,
-        'me'
-    ]);
+Route::middleware('auth:sanctum')->group(function () {
+    Route::post('logout', [AuthController::class, 'logout'])->name('api.logout');
+    Route::get('me', [AuthController::class, 'me'])->name('api.me');
 
     /*
-    |--------------------------------------------------------------------------
-    | CHECK-IN
-    |--------------------------------------------------------------------------
+    |----------------------------------------------------------------------
+    | Back office: admin & staff
+    |----------------------------------------------------------------------
     */
+    Route::middleware('role:admin,staff')->group(function () {
+        Route::get('dashboard', DashboardController::class)->name('api.dashboard');
 
-    Route::post('/check-in', [
-        CheckInController::class,
-        'checkIn'
-    ]);
+        Route::get('customers', [CustomerController::class, 'index'])->name('api.customers.index');
+        Route::post('customers', [CustomerController::class, 'store'])->name('api.customers.store');
+        Route::get('customers/{customer}', [CustomerController::class, 'show'])->name('api.customers.show');
+        Route::get('customers/{customer}/payments', [CustomerController::class, 'payments'])->name('api.customers.payments');
+        Route::get('customers/{customer}/visits', [CustomerController::class, 'visits'])->name('api.customers.visits');
+
+        Route::get('products', [ProductController::class, 'index'])->name('api.products.index');
+        Route::get('products/{product}', [ProductController::class, 'show'])->name('api.products.show');
+        Route::get('product-categories', [ProductCategoryController::class, 'index'])->name('api.product-categories.index');
+        Route::get('product-categories/{productCategory}', [ProductCategoryController::class, 'show'])->name('api.product-categories.show');
+
+        Route::post('check-in', CheckInController::class)->name('api.check-in');
+        Route::get('visits/today', [VisitController::class, 'today'])->name('api.visits.today');
+        Route::get('visits/count/today', [VisitController::class, 'todayCount'])->name('api.visits.count-today');
+        Route::post('visits/{visit}/check-out', [VisitController::class, 'checkOut'])->name('api.visits.check-out');
+
+        Route::get('memberships', [MembershipController::class, 'index'])->name('api.memberships.index');
+        Route::get('memberships/active', [MembershipController::class, 'active'])->name('api.memberships.active');
+
+        Route::get('payments', [PaymentController::class, 'index'])->name('api.payments.index');
+        Route::get('payments/history', [PaymentController::class, 'index'])->name('api.payments.history');
+        Route::get('payments/revenue/today', [PaymentController::class, 'todayRevenue'])->name('api.payments.revenue-today');
+        Route::post('payments', [PaymentController::class, 'store'])->name('api.payments.store');
+        Route::get('payments/{payment}', [PaymentController::class, 'show'])->name('api.payments.show');
+
+        Route::get('vouchers', [VoucherController::class, 'index'])->name('api.vouchers.index');
+        Route::get('vouchers/{voucher}', [VoucherController::class, 'show'])->name('api.vouchers.show');
+        Route::get('vouchers/{voucher}/claims', [VoucherController::class, 'claims'])->name('api.vouchers.claims');
+
+        Route::get('notifications', [NotificationController::class, 'index'])->name('api.notifications.index');
+        Route::post('notifications/read-all', [NotificationController::class, 'markAllAsRead'])->name('api.notifications.read-all');
+        Route::post('notifications/{id}/read', [NotificationController::class, 'markAsRead'])->name('api.notifications.read');
+    });
 
     /*
-    |--------------------------------------------------------------------------
-    | MEMBERSHIP
-    |--------------------------------------------------------------------------
+    |----------------------------------------------------------------------
+    | Admin only
+    |----------------------------------------------------------------------
     */
+    Route::middleware('role:admin')->group(function () {
+        Route::put('customers/{customer}', [CustomerController::class, 'update'])->name('api.customers.update');
+        Route::delete('customers/{customer}', [CustomerController::class, 'destroy'])->name('api.customers.destroy');
 
-    Route::get('/memberships', [
-        MembershipController::class,
-        'getAllMemberships'
-    ]);
+        Route::post('products', [ProductController::class, 'store'])->name('api.products.store');
+        Route::put('products/{product}', [ProductController::class, 'update'])->name('api.products.update');
+        Route::delete('products/{product}', [ProductController::class, 'destroy'])->name('api.products.destroy');
 
-    Route::post('/memberships', [
-        MembershipController::class,
-        'createMembership'
-    ]);
+        Route::post('product-categories', [ProductCategoryController::class, 'store'])->name('api.product-categories.store');
+        Route::put('product-categories/{productCategory}', [ProductCategoryController::class, 'update'])->name('api.product-categories.update');
+        Route::delete('product-categories/{productCategory}', [ProductCategoryController::class, 'destroy'])->name('api.product-categories.destroy');
 
-    Route::post('/memberships/renew', [
-        MembershipController::class,
-        'renewMembership'
-    ]);
+        Route::post('memberships/{membership}/cancel', [MembershipController::class, 'cancel'])->name('api.memberships.cancel');
 
-    Route::get('/memberships/active', [
-        MembershipController::class,
-        'getActiveMembership'
-    ]);
+        Route::post('payments/cancel', [PaymentController::class, 'cancel'])->name('api.payments.cancel-legacy');
+        Route::post('payments/{payment}/cancel', [PaymentController::class, 'cancel'])->name('api.payments.cancel');
+
+        Route::post('vouchers', [VoucherController::class, 'store'])->name('api.vouchers.store');
+        Route::put('vouchers/{voucher}', [VoucherController::class, 'update'])->name('api.vouchers.update');
+        Route::delete('vouchers/{voucher}', [VoucherController::class, 'destroy'])->name('api.vouchers.destroy');
+
+        Route::get('users', [UserController::class, 'index'])->name('api.users.index');
+        Route::post('users', [UserController::class, 'store'])->name('api.users.store');
+        Route::put('users/{user}', [UserController::class, 'update'])->name('api.users.update');
+        Route::delete('users/{user}', [UserController::class, 'destroy'])->name('api.users.destroy');
+    });
 
     /*
-    |--------------------------------------------------------------------------
-    | PAYMENTS
-    |--------------------------------------------------------------------------
+    |----------------------------------------------------------------------
+    | Member portal: customer
+    |----------------------------------------------------------------------
     */
-
-    Route::get('/payments', [
-        PaymentController::class,
-        'getAllPayments'
-    ]);
-
-    Route::post('/payments', [
-        PaymentController::class,
-        'createPayment'
-    ]);
-
-    Route::get('/payments/customer/{id}', [
-        PaymentController::class,
-        'getCustomerPayments'
-    ]);
-
-    Route::get('/payments/revenue/today', [
-        PaymentController::class,
-        'getTodayRevenue'
-    ]);
-
-    Route::get('/payments/history', [
-        PaymentController::class,
-        'getPurchaseHistory'
-    ]);
-
-    /*
-    |--------------------------------------------------------------------------
-    | VISITS
-    |--------------------------------------------------------------------------
-    */
-
-    Route::get('/visits/today', [
-        VisitController::class,
-        'getTodayVisit'
-    ]);
-
-    Route::get('/visits/customer/{id}', [
-        VisitController::class,
-        'getCustomerVisitHistory'
-    ]);
-
-    Route::get('/visits/count/today', [
-        VisitController::class,
-        'getTodayVisitorCount'
-    ]);
-
-    /*
-    |--------------------------------------------------------------------------
-    | CUSTOMERS
-    |--------------------------------------------------------------------------
-    */
-
-    Route::get('/customers', [
-        CustomerController::class,
-        'getCustomers'
-    ]);
-
-    Route::get('/customers/{id}', [
-        CustomerController::class,
-        'getCustomer'
-    ]);
-
-    Route::post('/customers', [
-        CustomerController::class,
-        'createCustomer'
-    ]);
-
-    /*
-    |--------------------------------------------------------------------------
-    | PRODUCTS & CATEGORIES (READ ONLY FOR ALL AUTHENTICATED USERS)
-    |--------------------------------------------------------------------------
-    */
-    Route::get('/products', [
-        ProductController::class,
-        'getProductList'
-    ]);
-
-    Route::get('/products/{id}', [
-        ProductController::class,
-        'getProductById'
-    ]);
-
-    Route::get('/products/category/{id}', [
-        ProductController::class,
-        'getProductByCategory'
-    ]);
-
-    Route::get('/products/type/{type}', [
-        ProductController::class,
-        'getProductByType'
-    ]);
-
-    Route::get('/product-categories', [
-        ProductCategoryController::class,
-        'getProductCategoryList'
-    ]);
-
-    Route::get('/product-categories/{id}', [
-        ProductCategoryController::class,
-        'findProductCategory'
-    ]);
-
-    /*
-    |--------------------------------------------------------------------------
-    | ADMIN ONLY ROUTES
-    |--------------------------------------------------------------------------
-    */
-
-    Route::middleware('role:admin')
-    ->group(function () {
-
-        /*
-        |--------------------------------------------------------------------------
-        | CUSTOMERS (ADMIN WRITE ONLY)
-        |--------------------------------------------------------------------------
-        */
-        Route::put('/customers/{id}', [
-            CustomerController::class,
-            'updateCustomer'
-        ]);
-
-        Route::delete('/customers/{id}', [
-            CustomerController::class,
-            'deleteCustomer'
-        ]);
-
-        /*
-        |--------------------------------------------------------------------------
-        | MEMBERSHIPS (ADMIN WRITE ONLY)
-        |--------------------------------------------------------------------------
-        */
-        Route::post('/memberships/cancel', [
-            MembershipController::class,
-            'cancelMembership'
-        ]);
-
-        /*
-        |--------------------------------------------------------------------------
-        | PAYMENTS (ADMIN WRITE ONLY)
-        |--------------------------------------------------------------------------
-        */
-        Route::post('/payments/cancel', [
-            PaymentController::class,
-            'cancelPayment'
-        ]);
-
-        /*
-        |--------------------------------------------------------------------------
-        | PRODUCTS
-        |--------------------------------------------------------------------------
-        */
-
-        Route::post('/products', [
-            ProductController::class,
-            'createProduct'
-        ]);
-
-        Route::put('/products/{id}', [
-            ProductController::class,
-            'updateProduct'
-        ]);
-
-        Route::delete('/products/{id}', [
-            ProductController::class,
-            'deleteProduct'
-        ]);
-
-        /*
-        |--------------------------------------------------------------------------
-        | PRODUCT CATEGORIES
-        |--------------------------------------------------------------------------
-        */
-
-        Route::post('/product-categories', [
-            ProductCategoryController::class,
-            'createProductCategory'
-        ]);
-
-        Route::put('/product-categories/{id}', [
-            ProductCategoryController::class,
-            'updateProductCategory'
-        ]);
-
-        Route::delete('/product-categories/{id}', [
-            ProductCategoryController::class,
-            'deleteProductCategory'
-        ]);
-
-        /*
-        |--------------------------------------------------------------------------
-        | DASHBOARD
-        |--------------------------------------------------------------------------
-        */
-
-        Route::get('/dashboard', [
-            DashboardController::class,
-            'getDashboardSummary'
-        ]);
+    Route::middleware('role:customer')->prefix('portal')->name('api.portal.')->group(function () {
+        Route::get('profile', [PortalController::class, 'profile'])->name('profile');
+        Route::put('profile', [PortalController::class, 'updateProfile'])->name('profile.update');
+        Route::get('membership', [PortalController::class, 'membership'])->name('membership');
+        Route::get('visits', [PortalController::class, 'visits'])->name('visits');
+        Route::get('payments', [PortalController::class, 'payments'])->name('payments');
+        Route::get('vouchers', [PortalController::class, 'vouchers'])->name('vouchers');
+        Route::post('vouchers/{voucher:code}/claim', [PortalController::class, 'claim'])->name('vouchers.claim');
+        Route::get('voucher-claims', [PortalController::class, 'claims'])->name('voucher-claims');
     });
 });

@@ -40,7 +40,8 @@ interface Product {
     name: string;
     type: string; // 'membership' or 'item'
     price: number;
-    stock: number;
+    stock: number | null;
+    duration: number | null;
     is_active: boolean;
     category?: {
         id: number;
@@ -69,9 +70,11 @@ const form = ref({
     id: null as number | null,
     category_id: '' as string | number,
     name: '',
-    type: 'membership', // default
+    type: 'Membership', // default
     price: 0,
-    stock: 0,
+    // undefined = not tracked (membership/insidentil); sent to the API as null.
+    stock: undefined as number | undefined,
+    duration: 30 as number | undefined,
     is_active: true,
 });
 
@@ -81,6 +84,7 @@ const formErrors = ref({
     type: '',
     price: '',
     stock: '',
+    duration: '',
 });
 
 const formatRupiah = (value: number) => {
@@ -96,7 +100,7 @@ const fetchData = async () => {
 
     try {
         // Fetch products list
-        const prodRes = await fetch('/api/products', {
+        const prodRes = await fetch('/api/products?per_page=100', {
             headers: { Accept: 'application/json' },
         });
         const prodData = await prodRes.json();
@@ -158,7 +162,8 @@ const openAddDialog = () => {
         name: '',
         type: 'Membership',
         price: 0,
-        stock: 9999, // default large stock for membership
+        stock: undefined, // memberships do not track stock
+        duration: 30,
         is_active: true,
     };
     formErrors.value = {
@@ -167,6 +172,7 @@ const openAddDialog = () => {
         type: '',
         price: '',
         stock: '',
+        duration: '',
     };
     isAddEditOpen.value = true;
 };
@@ -178,7 +184,8 @@ const openEditDialog = (product: Product) => {
         name: product.name,
         type: product.type,
         price: product.price,
-        stock: product.stock,
+        stock: product.stock ?? undefined,
+        duration: product.duration ?? undefined,
         is_active: product.is_active,
     };
     formErrors.value = {
@@ -187,6 +194,7 @@ const openEditDialog = (product: Product) => {
         type: '',
         price: '',
         stock: '',
+        duration: '',
     };
     isAddEditOpen.value = true;
 };
@@ -200,11 +208,15 @@ const openDeleteDialog = (product: Product) => {
 const handleTypeChange = () => {
     const typeLower = form.value.type.toLowerCase();
 
+    // Memberships and services (Insidentil) do not track stock.
     if (typeLower === 'membership' || typeLower === 'insidentil') {
-        form.value.stock = 9999; // unlimited equivalent
-    } else {
+        form.value.stock = undefined;
+    } else if (form.value.stock === undefined) {
         form.value.stock = 10; // default item stock
     }
+
+    form.value.duration =
+        typeLower === 'membership' ? form.value.duration || 30 : undefined;
 };
 
 const handleSaveProduct = async () => {
@@ -215,6 +227,7 @@ const handleSaveProduct = async () => {
         type: '',
         price: '',
         stock: '',
+        duration: '',
     };
 
     if (!form.value.category_id) {
@@ -232,8 +245,17 @@ const handleSaveProduct = async () => {
         hasError = true;
     }
 
-    if (form.value.stock < 0) {
+    if (form.value.stock !== undefined && form.value.stock < 0) {
         formErrors.value.stock = 'Stok tidak boleh negatif';
+        hasError = true;
+    }
+
+    if (
+        form.value.type === 'Membership' &&
+        (!form.value.duration || form.value.duration < 1)
+    ) {
+        formErrors.value.duration =
+            'Durasi (hari) wajib diisi untuk Membership';
         hasError = true;
     }
 
@@ -253,7 +275,11 @@ const handleSaveProduct = async () => {
                 'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': getCsrfToken(),
             },
-            body: JSON.stringify(form.value),
+            body: JSON.stringify({
+                ...form.value,
+                stock: form.value.stock ?? null,
+                duration: form.value.duration ?? null,
+            }),
         });
         const result = await res.json();
 
@@ -270,6 +296,14 @@ const handleSaveProduct = async () => {
 
             if (result.errors) {
                 if (typeof result.errors === 'object') {
+                    if (result.errors.duration) {
+                        formErrors.value.duration = Array.isArray(
+                            result.errors.duration,
+                        )
+                            ? result.errors.duration[0]
+                            : result.errors.duration;
+                    }
+
                     if (result.errors.name) {
                         formErrors.value.name = Array.isArray(
                             result.errors.name,
@@ -636,6 +670,26 @@ const handleDeleteProduct = async () => {
                                 >{{ formErrors.stock }}</span
                             >
                         </div>
+                    </div>
+
+                    <!-- Duration (membership packages only) -->
+                    <div v-if="form.type === 'Membership'" class="space-y-1">
+                        <Label for="duration" class="text-sm"
+                            >Durasi Masa Aktif (hari)</Label
+                        >
+                        <Input
+                            id="duration"
+                            v-model.number="form.duration"
+                            type="number"
+                            min="1"
+                            placeholder="Contoh: 30"
+                            class="rounded-xl border-zinc-200 focus-visible:ring-[#a3e635] dark:border-zinc-800"
+                        />
+                        <span
+                            v-if="formErrors.duration"
+                            class="text-xs text-red-500"
+                            >{{ formErrors.duration }}</span
+                        >
                     </div>
 
                     <!-- Active status toggle (on edit) -->

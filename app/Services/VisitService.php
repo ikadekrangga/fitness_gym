@@ -2,63 +2,57 @@
 
 namespace App\Services;
 
-use App\Models\Membership;
+use App\Exceptions\BusinessRuleException;
 use App\Models\Customer;
+use App\Models\Membership;
+use App\Models\User;
 use App\Models\Visit;
-use Illuminate\Support\Facades\DB;
-use App\Services\MembershipService;
+use Illuminate\Database\Eloquent\Collection;
 
 class VisitService
 {
-    protected $membershipService;
-
-    public function __construct(MembershipService $membershipService)
+    /** A check-in today that has not been checked out yet. */
+    public function openVisitToday(Customer $customer): ?Visit
     {
-        $this->membershipService = $membershipService;
+        return $customer->visits()
+            ->whereDate('check_in_time', today())
+            ->whereNull('check_out_time')
+            ->first();
     }
 
-    public function createVisit($customer, $membership)
+    public function record(Customer $customer, Membership $membership, ?User $recorder): Visit
     {
         return Visit::create([
             'customer_id' => $customer->id,
             'membership_id' => $membership->id,
-            'check_in_time' => now()
+            'user_id' => $recorder?->id,
+            'check_in_time' => now(),
         ]);
     }
 
-    public function checkIn($customerId)
+    public function checkOut(Visit $visit): Visit
     {
-        $customer = Customer::find($customerId);
-
-        if(!$customer){
-            throw new \Exception('Customer Tidak Ditemukan!');
+        if ($visit->check_out_time !== null) {
+            throw new BusinessRuleException('Pelanggan sudah check-out.');
         }
 
-        $membership = $this->membershipService->getActiveMembership($customer);
+        $visit->update(['check_out_time' => now()]);
 
-        if(!$membership){
-            throw new \Exception('Customer Tidak Memiliki Membership Aktif!');
-        }
-
-        return Visit::create([
-            'customer_id' => $customer->id,
-            'membership_id' => $membership->id,
-            'check_in_time' => now()
-        ]);
-        
+        return $visit;
     }
 
-    public function getTodayVisit(){
-        return Visit::whereDate('check_in_time', today())->with(['customer', 'membership.product'])->latest('id')->get();
+    /** @return Collection<int, Visit> */
+    public function today(): Collection
+    {
+        return Visit::query()
+            ->with(['customer', 'membership.product', 'recorder'])
+            ->whereDate('check_in_time', today())
+            ->latest('check_in_time')
+            ->get();
     }
 
-    public function getTodayVisitCount(){
+    public function todayCount(): int
+    {
         return Visit::whereDate('check_in_time', today())->count();
     }
-
-    public function getCustomerVisitHistory($customerId){
-        return Visit::where('customer_id', $customerId)->get();
-    }
-
-
 }

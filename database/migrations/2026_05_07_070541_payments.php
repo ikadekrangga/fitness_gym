@@ -11,16 +11,16 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('payments', function(Blueprint $table){
+        Schema::create('payments', function (Blueprint $table) {
             $table->id();
             $table->foreignId('customer_id')->constrained('customers')->cascadeOnDelete();
             $table->string('invoice_number')->unique();
             $table->enum('method', [
                 'cash',
                 'transfer',
-                'qris'
+                'qris',
             ]);
-            $table->decimal('total_amount', 12,2);
+            $table->decimal('total_amount', 12, 2);
             $table->enum('status', ['paid', 'cancelled', 'pending'])->default('paid');
             $table->timestamp('paid_at');
             $table->timestamps();

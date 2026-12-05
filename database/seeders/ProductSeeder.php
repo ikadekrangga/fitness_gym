@@ -2,9 +2,9 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
-use App\Models\ProductCategory;
 use App\Models\Product;
+use App\Models\ProductCategory;
+use Illuminate\Database\Seeder;
 
 class ProductSeeder extends Seeder
 {
@@ -38,7 +38,7 @@ class ProductSeeder extends Seeder
                 'category' => 'membership',
                 'price' => 20000,
                 'duration_days' => 1,
-                'stock' => 9999, // default unlimited stock for membership in application logic
+                'stock' => null, // memberships never track stock
                 'is_active' => true,
             ],
             [
@@ -47,7 +47,7 @@ class ProductSeeder extends Seeder
                 'category' => 'membership',
                 'price' => 150000,
                 'duration_days' => 30,
-                'stock' => 9999,
+                'stock' => null,
                 'is_active' => true,
             ],
             [
@@ -56,7 +56,7 @@ class ProductSeeder extends Seeder
                 'category' => 'membership',
                 'price' => 270000,
                 'duration_days' => 60,
-                'stock' => 9999,
+                'stock' => null,
                 'is_active' => true,
             ],
             [
@@ -65,7 +65,7 @@ class ProductSeeder extends Seeder
                 'category' => 'membership',
                 'price' => 400000,
                 'duration_days' => 90,
-                'stock' => 9999,
+                'stock' => null,
                 'is_active' => true,
             ],
 

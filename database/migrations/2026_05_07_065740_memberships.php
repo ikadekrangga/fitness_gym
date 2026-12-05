@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('memberships', function(Blueprint $table){
+        Schema::create('memberships', function (Blueprint $table) {
             $table->id();
             $table->foreignId('customer_id')->constrained('customers')->cascadeOnDelete();
             $table->foreignId('product_id')->constrained('products')->cascadeOnDelete();
@@ -19,7 +19,7 @@ return new class extends Migration
             $table->enum('status', [
                 'active',
                 'inactive',
-                'cancelled'
+                'cancelled',
             ]);
             $table->timestamp('start_date');
             $table->timestamp('end_date');

@@ -13,29 +13,28 @@ return new class extends Migration
     {
         Schema::create('products', function (Blueprint $table) {
             $table->id();
-            
+
             $table->foreignId('category_id')->constrained('product_categories')->cascadeOnDelete();
             $table->string('name');
             $table->enum('type', [
                 'Membership',
                 'Insidentil',
                 'Suplemen',
-                'Drink'
+                'Drink',
             ]);
 
-            $table->decimal('price',12,2);
+            $table->decimal('price', 12, 2);
             $table->integer('stock')->nullable();
             $table->integer('duration')->nullable();
             $table->boolean('is_active')->default(true);
 
             $table->timestamps();
 
-
         });
     }
 
     public function down(): void
     {
-     Schema::dropIfExists('products');
+        Schema::dropIfExists('products');
     }
 };

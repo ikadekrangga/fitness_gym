@@ -32,7 +32,7 @@ defineOptions({
 interface Customer {
     id: number;
     name: string;
-    email: string;
+    email: string | null;
     phone: string;
 }
 
@@ -42,6 +42,7 @@ interface Product {
     price: number;
     duration: number;
     type: string;
+    stock: number | null;
     is_active: boolean;
 }
 
@@ -72,11 +73,11 @@ const isStatusChecking = ref(false);
 // Check-In Form
 const checkInForm = ref({
     product_id: '' as string | number,
-    payment_method: 'cash' as 'cash' | 'card',
+    payment_method: 'cash' as 'cash' | 'transfer' | 'qris',
     action: 'register_membership' as
+        | 'visit'
         | 'register_membership'
-        | 'renew_membership'
-        | 'cancel_membership',
+        | 'renew_membership',
 });
 
 const isSubmitting = ref(false);
@@ -143,7 +144,7 @@ const fetchData = async () => {
 
     try {
         // Fetch all customers
-        const custRes = await fetch('/api/customers');
+        const custRes = await fetch('/api/customers?per_page=100');
         const custData = await custRes.json();
 
         if (custData.success) {
@@ -151,7 +152,7 @@ const fetchData = async () => {
         }
 
         // Fetch products
-        const prodRes = await fetch('/api/products');
+        const prodRes = await fetch('/api/products?per_page=100&is_active=1');
         const prodData = await prodRes.json();
 
         if (prodData.success) {
@@ -196,7 +197,7 @@ const filteredCustomers = computed(() => {
             (c) =>
                 c.name.toLowerCase().includes(query) ||
                 c.phone.includes(query) ||
-                c.email.toLowerCase().includes(query),
+                (c.email ?? '').toLowerCase().includes(query),
         )
         .slice(0, 5); // limit to 5 suggestions
 });
@@ -227,7 +228,8 @@ const handleSelectCustomer = async (customer: Customer) => {
 
         if (result.success && result.data) {
             activeMembership.value = result.data;
-            checkInForm.value.action = 'renew_membership';
+            // Active membership: a plain check-in, no payment.
+            checkInForm.value.action = 'visit';
             checkInForm.value.product_id = result.data.product_id;
         } else {
             // Not active
@@ -259,16 +261,19 @@ const handleProcessCheckIn = async () => {
 
     isSubmitting.value = true;
 
-    // Build payload. Note: controller requires all fields to pass validation
-    // Even if membership is active (where backend doesn't make payments), we still submit dummy valid values.
-    const payload = {
-        customer_id: selectedCustomer.value.id,
-        product_id: activeMembership.value
-            ? activeMembership.value.product_id
-            : checkInForm.value.product_id,
-        payment_method: checkInForm.value.payment_method,
-        action: checkInForm.value.action,
-    };
+    // 'visit' only records attendance; buying actions also send the package and payment method.
+    const payload =
+        checkInForm.value.action === 'visit'
+            ? {
+                  customer_id: selectedCustomer.value.id,
+                  action: 'visit',
+              }
+            : {
+                  customer_id: selectedCustomer.value.id,
+                  product_id: checkInForm.value.product_id,
+                  payment_method: checkInForm.value.payment_method,
+                  action: checkInForm.value.action,
+              };
 
     try {
         const res = await fetch('/api/check-in', {
@@ -324,9 +329,7 @@ const handleProcessCheckIn = async () => {
                 checkInTime: timeStr,
                 packageName: pkgName,
                 expiresAt: expDate,
-                invoiceNo:
-                    result.data.invoice_number ||
-                    'TRX-' + Math.floor(100000 + Math.random() * 900000),
+                invoiceNo: result.data.payment?.invoice_number || '-',
                 isRetail: false,
             };
 
@@ -360,8 +363,8 @@ const handleProcessRetailSale = async () => {
 
     const payload = {
         customer_id: selectedCustomer.value.id,
-        product_id: retailForm.value.product_id,
         payment_method: retailForm.value.payment_method,
+        items: [{ product_id: retailForm.value.product_id, quantity: 1 }],
     };
 
     try {
@@ -703,9 +706,10 @@ const handleProcessRetailSale = async () => {
                                         <option value="cash">
                                             Tunai (Cash)
                                         </option>
-                                        <option value="card">
-                                            Kartu Debit/Kredit (Card)
+                                        <option value="transfer">
+                                            Transfer Bank
                                         </option>
+                                        <option value="qris">QRIS</option>
                                     </select>
                                 </div>
                             </div>
@@ -832,9 +836,7 @@ const handleProcessRetailSale = async () => {
                                     <option value="transfer">
                                         Transfer Bank
                                     </option>
-                                    <option value="virtual_account">
-                                        Virtual Account
-                                    </option>
+                                    <option value="qris">QRIS</option>
                                 </select>
                             </div>
                         </div>

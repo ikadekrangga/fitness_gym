@@ -98,7 +98,8 @@ const fetchData = async (silent = false) => {
         const statsData = await statsRes.json();
 
         if (statsData.success) {
-            stats.value = statsData.data;
+            // Revenue fields are only returned to admins; keep zero defaults for staff.
+            stats.value = { ...stats.value, ...statsData.data };
         }
 
         // Fetch today's visits list
