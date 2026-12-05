@@ -47,16 +47,16 @@ defineOptions({
 interface Customer {
     id: number;
     name: string;
-    email: string;
+    email: string | null;
     phone: string;
-    address: string;
+    address: string | null;
 }
 
 interface Payment {
     id: number;
     invoice_number: string;
     total_amount: number;
-    method: string;
+    payment_method: string;
     status: string;
     paid_at: string;
 }
@@ -132,7 +132,7 @@ const fetchCustomers = async () => {
     isLoading.value = true;
 
     try {
-        const res = await fetch('/api/customers', {
+        const res = await fetch('/api/customers?per_page=100', {
             headers: { Accept: 'application/json' },
         });
         const data = await res.json();
@@ -162,9 +162,9 @@ const filteredCustomers = computed(() => {
     return customers.value.filter(
         (c) =>
             c.name.toLowerCase().includes(query) ||
-            c.email.toLowerCase().includes(query) ||
+            (c.email ?? '').toLowerCase().includes(query) ||
             c.phone.includes(query) ||
-            c.address.toLowerCase().includes(query),
+            (c.address ?? '').toLowerCase().includes(query),
     );
 });
 
@@ -175,7 +175,11 @@ const openAddDialog = () => {
 };
 
 const openEditDialog = (customer: Customer) => {
-    form.value = { ...customer };
+    form.value = {
+        ...customer,
+        email: customer.email ?? '',
+        address: customer.address ?? '',
+    };
     formErrors.value = { name: '', email: '', phone: '', address: '' };
     isAddEditOpen.value = true;
 };
@@ -332,7 +336,7 @@ const handleOpenDrawer = async (customer: Customer) => {
 
     try {
         // Fetch payment history
-        const payRes = await fetch(`/api/payments/customer/${customer.id}`, {
+        const payRes = await fetch(`/api/customers/${customer.id}/payments`, {
             headers: { Accept: 'application/json' },
         });
         const payData = await payRes.json();
@@ -342,7 +346,7 @@ const handleOpenDrawer = async (customer: Customer) => {
         }
 
         // Fetch visit history
-        const visitRes = await fetch(`/api/visits/customer/${customer.id}`, {
+        const visitRes = await fetch(`/api/customers/${customer.id}/visits`, {
             headers: { Accept: 'application/json' },
         });
         const visitData = await visitRes.json();
@@ -791,7 +795,9 @@ const handleOpenDrawer = async (customer: Customer) => {
                                     <span
                                         class="text-[10px] text-muted-foreground"
                                         >{{ formatDate(payment.paid_at) }} - via
-                                        {{ payment.method.toUpperCase() }}</span
+                                        {{
+                                            payment.payment_method.toUpperCase()
+                                        }}</span
                                     >
                                 </div>
                                 <div class="flex flex-col items-end gap-1">

@@ -12,9 +12,9 @@ import { store } from '@/routes/register';
 
 defineOptions({
     layout: {
-        title: 'Registrasi Akun Staf/Admin',
+        title: 'Daftar sebagai Member',
         description:
-            'Masukkan detail akun Anda di bawah ini untuk mendaftarkan akun baru',
+            'Buat akun untuk melihat masa aktif, riwayat kunjungan, dan klaim voucher promo. Akun staf dibuat oleh admin.',
     },
 });
 </script>
@@ -60,6 +60,22 @@ defineOptions({
                     class="rounded-xl border-zinc-800 bg-zinc-950/80 text-zinc-100 transition placeholder:text-zinc-600 focus-visible:ring-[#a3e635]"
                 />
                 <InputError :message="errors.email" />
+            </div>
+
+            <!-- Phone -->
+            <div class="grid gap-2">
+                <Label for="phone" class="text-zinc-300">Nomor Telepon</Label>
+                <Input
+                    id="phone"
+                    type="tel"
+                    required
+                    :tabindex="2"
+                    autocomplete="tel"
+                    name="phone"
+                    placeholder="08xx-xxxx-xxxx"
+                    class="rounded-xl border-zinc-800 bg-zinc-950/80 text-zinc-100 transition placeholder:text-zinc-600 focus-visible:ring-[#a3e635]"
+                />
+                <InputError :message="errors.phone" />
             </div>
 
             <!-- Password -->

@@ -31,9 +31,9 @@ defineProps<{
                             class="text-xl font-bold tracking-tight text-zinc-50"
                         >
                             <span class="text-[#a3e635]">{{
-                                title.split(' ')[0]
+                                (title ?? '').split(' ')[0]
                             }}</span>
-                            {{ title.split(' ').slice(1).join(' ') }}
+                            {{ (title ?? '').split(' ').slice(1).join(' ') }}
                         </h1>
                         <p class="text-center text-xs text-zinc-400">
                             {{ description }}

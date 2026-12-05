@@ -141,7 +141,7 @@ const fetchPayments = async (silent = false) => {
     }
 
     try {
-        let url = `/api/payments/history?filter=${activeFilter.value === 'all' ? '' : activeFilter.value}`;
+        let url = `/api/payments/history?per_page=100&filter=${activeFilter.value === 'all' ? '' : activeFilter.value}`;
 
         if (searchQuery.value) {
             url += `&search=${encodeURIComponent(searchQuery.value)}`;

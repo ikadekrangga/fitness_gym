@@ -90,7 +90,7 @@ const user = computed(() => page.props.auth.user);
                     id="phone"
                     class="mt-1 block w-full rounded-xl border-zinc-800 bg-zinc-950/80 text-zinc-100 transition placeholder:text-zinc-600 focus-visible:ring-[#a3e635]"
                     name="phone"
-                    :default-value="user.phone"
+                    :default-value="user.phone ?? undefined"
                     required
                     placeholder="08xxxxxxxxxx"
                 />
