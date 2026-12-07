@@ -51,6 +51,21 @@ const xsrfToken = (): string => {
     return match ? decodeURIComponent(match[1]) : '';
 };
 
+/*
+ * Laravel checks X-CSRF-TOKEN before X-XSRF-TOKEN. The page's csrf_token is a
+ * snapshot from the last Inertia load and goes stale when the session is
+ * regenerated elsewhere (e.g. logging in as another account in a second tab),
+ * while the XSRF-TOKEN cookie is refreshed on every response. So send only the
+ * cookie when it exists and fall back to the page token otherwise.
+ */
+const csrfHeaders = (): Record<string, string> => {
+    const cookie = xsrfToken();
+
+    return cookie
+        ? { 'X-XSRF-TOKEN': cookie }
+        : { 'X-CSRF-TOKEN': getCsrfToken() };
+};
+
 async function request<T>(
     method: string,
     path: string,
@@ -65,8 +80,7 @@ async function request<T>(
             ...(body !== undefined
                 ? { 'Content-Type': 'application/json' }
                 : {}),
-            'X-XSRF-TOKEN': xsrfToken(),
-            'X-CSRF-TOKEN': getCsrfToken(),
+            ...csrfHeaders(),
         },
         body: body !== undefined ? JSON.stringify(body) : undefined,
     });
