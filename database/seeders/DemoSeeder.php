@@ -57,9 +57,18 @@ class DemoSeeder extends Seeder
         foreach (range(6, 0) as $daysAgo) {
             Date::setTestNow($today->subDays($daysAgo)->setTime(8 + $daysAgo, 15));
             foreach ($customers->random(random_int(3, 7)) as $customer) {
+                // Only pick products that still have enough unreserved stock,
+                // otherwise the checkout (correctly) rejects the sale.
                 $items = $retail->random(random_int(1, 2))
-                    ->map(fn (Product $p) => ['product_id' => $p->id, 'quantity' => random_int(1, 2)])
+                    ->map(fn (Product $p) => ['product' => $p->fresh(), 'quantity' => random_int(1, 2)])
+                    ->filter(fn (array $line) => $line['product']->availableStock() >= $line['quantity'])
+                    ->map(fn (array $line) => ['product_id' => $line['product']->id, 'quantity' => $line['quantity']])
                     ->values()->all();
+
+                if ($items === []) {
+                    continue;
+                }
+
                 $payments->checkout($customer, $items, collect(PaymentMethod::cases())->random(), $staff);
             }
         }
