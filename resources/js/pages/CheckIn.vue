@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import {
+    ArrowDown,
+    ArrowUp,
     Calendar,
     Check,
     Clock,
@@ -176,6 +178,21 @@ const buy = () =>
 
 /* ---- Kunjungan hari ini ---- */
 const visits = ref<Visit[]>([]);
+const visitSearch = ref('');
+const newestFirst = ref(true);
+const shownVisits = computed(() => {
+    const term = visitSearch.value.trim().toLowerCase();
+    const direction = newestFirst.value ? -1 : 1;
+
+    return visits.value
+        .filter((v) => !term || v.customer?.name.toLowerCase().includes(term))
+        .sort(
+            (a, b) =>
+                direction *
+                (new Date(a.check_in_time).getTime() -
+                    new Date(b.check_in_time).getTime()),
+        );
+});
 const loadVisits = async () => {
     visits.value = (await api.get<Visit[]>('visits/today')).data;
 };
@@ -455,20 +472,49 @@ onMounted(async () => {
     </section>
 
     <section class="nr-card overflow-hidden">
-        <h2 class="nr-h2 p-6">Kunjungan Terakhir Hari Ini</h2>
+        <div class="flex items-center justify-between gap-4 p-6">
+            <h2 class="nr-h2">Kunjungan Terakhir Hari Ini</h2>
+            <div class="relative w-72">
+                <Search
+                    class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-nr-subtle"
+                />
+                <input
+                    v-model="visitSearch"
+                    type="search"
+                    class="nr-input pl-10"
+                    placeholder="Cari nama pelanggan"
+                    aria-label="Cari kunjungan berdasarkan nama"
+                />
+            </div>
+        </div>
         <table class="nr-table">
             <thead>
                 <tr>
                     <th>Pelanggan</th>
                     <th>Paket</th>
-                    <th>Jam Masuk</th>
+                    <th :aria-sort="newestFirst ? 'descending' : 'ascending'">
+                        <button
+                            type="button"
+                            class="inline-flex items-center gap-1 uppercase hover:text-nr-ink"
+                            :title="
+                                newestFirst
+                                    ? 'Urutkan dari yang terlama'
+                                    : 'Urutkan dari yang terbaru'
+                            "
+                            @click="newestFirst = !newestFirst"
+                        >
+                            Jam Masuk
+                            <ArrowDown v-if="newestFirst" class="h-3.5 w-3.5" />
+                            <ArrowUp v-else class="h-3.5 w-3.5" />
+                        </button>
+                    </th>
                     <th>Petugas</th>
                     <th>Status</th>
                     <th />
                 </tr>
             </thead>
             <tbody>
-                <tr v-for="visit in visits" :key="visit.id">
+                <tr v-for="visit in shownVisits" :key="visit.id">
                     <td>
                         <div class="flex items-center gap-3">
                             <NrAvatar :name="visit.customer?.name" />
@@ -508,6 +554,10 @@ onMounted(async () => {
         <NrEmpty
             v-if="visits.length === 0"
             message="Belum ada kunjungan hari ini."
+        />
+        <NrEmpty
+            v-else-if="shownVisits.length === 0"
+            :message="`Tidak ada kunjungan atas nama “${visitSearch.trim()}” hari ini.`"
         />
     </section>
 
