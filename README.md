@@ -56,5 +56,6 @@ Route (routes/api.php, middleware auth:sanctum + role:...)
 - Data master (pelanggan, produk, kategori) memakai *soft delete*. Foreign key ke data
   transaksi bersifat `RESTRICT`, sehingga riwayat keuangan tidak bisa ikut terhapus.
 
-Dokumentasi endpoint ada di [`docs/API.md`](docs/API.md). Panduan kontribusi ada di
+Kebutuhan produk ada di [`docs/PRD.md`](docs/PRD.md), aturan dan alur bisnis di
+[`docs/BUSINESS_LOGIC.md`](docs/BUSINESS_LOGIC.md), dan dokumentasi endpoint di [`docs/API.md`](docs/API.md). Panduan kontribusi ada di
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
