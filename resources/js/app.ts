@@ -1,7 +1,8 @@
 import { createInertiaApp } from '@inertiajs/vue3';
 import { initializeTheme } from '@/composables/useAppearance';
-import AppLayout from '@/layouts/AppLayout.vue';
+import AdminLayout from '@/layouts/AdminLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
+import PortalLayout from '@/layouts/PortalLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
 import { initializeFlashToast } from '@/lib/flashToast';
 
@@ -12,14 +13,15 @@ createInertiaApp({
     layout: (name) => {
         switch (true) {
             case name === 'Welcome':
-            case name.startsWith('portal/'):
                 return null;
+            case name.startsWith('portal/'):
+                return PortalLayout;
             case name.startsWith('auth/'):
                 return AuthLayout;
             case name.startsWith('settings/'):
-                return [AppLayout, SettingsLayout];
+                return [AdminLayout, SettingsLayout];
             default:
-                return AppLayout;
+                return AdminLayout;
         }
     },
     progress: {

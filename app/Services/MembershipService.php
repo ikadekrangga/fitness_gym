@@ -91,7 +91,8 @@ class MembershipService
             ->when($filters['expiring_within_days'] ?? null, fn ($q, $days) => $q
                 ->where('status', MembershipStatus::Active)
                 ->whereBetween('end_date', [now(), now()->addDays((int) $days)]))
-            ->orderByDesc('end_date')
+            // Expiring lists show the soonest first; everything else the newest first.
+            ->orderBy('end_date', isset($filters['expiring_within_days']) ? 'asc' : 'desc')
             ->paginate($perPage);
     }
 }

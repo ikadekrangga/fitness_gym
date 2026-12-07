@@ -170,3 +170,62 @@
         @apply bg-background text-foreground;
     }
 }
+
+/*
+ * NR Gym design tokens (Figma "NR Gym – UI Design" › Fondasi Desain).
+ * Use the `nr-*` utilities (bg-nr-ink, text-nr-muted, border-nr-border, …)
+ * in feature components so they follow the design file, not the starter kit theme.
+ */
+@theme {
+    --color-nr-ink: #111412;
+    --color-nr-ink-soft: #1e2420;
+    --color-nr-muted: #5e6762;
+    --color-nr-subtle: #98a29c;
+    --color-nr-border: #e2e8e4;
+    --color-nr-surface: #ffffff;
+    --color-nr-bg: #f4f8f5;
+    --color-nr-green-50: #eef7f1;
+    --color-nr-green-100: #ddf0e3;
+    --color-nr-green-200: #c6e7d0;
+    --color-nr-green-300: #a8d8b7;
+    --color-nr-green-400: #84c69a;
+    --color-nr-green-700: #2d6a43;
+    --color-nr-danger: #d9484d;
+    --color-nr-danger-soft: #fcebeb;
+    --color-nr-warning: #b7791f;
+    --color-nr-warning-soft: #fff3dc;
+}
+
+@layer components {
+    .nr-card {
+        @apply rounded-2xl border border-nr-border bg-nr-surface;
+    }
+
+    .nr-h1 {
+        @apply text-[28px] leading-9 font-semibold tracking-tight text-nr-ink;
+    }
+
+    .nr-h2 {
+        @apply text-xl leading-7 font-semibold text-nr-ink;
+    }
+
+    .nr-h3 {
+        @apply text-base font-semibold text-nr-ink;
+    }
+
+    .nr-table {
+        @apply w-full border-collapse text-sm;
+    }
+
+    .nr-table thead th {
+        @apply bg-nr-green-50 px-6 py-3 text-left text-xs font-medium tracking-wide text-nr-muted uppercase;
+    }
+
+    .nr-table tbody td {
+        @apply border-t border-nr-border px-6 py-3.5 text-nr-ink;
+    }
+
+    .nr-input {
+        @apply h-11 w-full rounded-xl border border-nr-border bg-nr-surface px-3.5 text-sm text-nr-ink transition outline-none placeholder:text-nr-subtle focus:border-nr-green-700 focus:ring-2 focus:ring-nr-green-200 disabled:bg-nr-bg disabled:text-nr-muted;
+    }
+}

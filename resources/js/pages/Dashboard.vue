@@ -1,507 +1,307 @@
 <script setup lang="ts">
-import { Head, usePage, router } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import {
-    Users,
-    CreditCard,
-    Calendar,
+    ArrowRight,
+    CalendarDays,
+    Check,
+    ScanLine,
     TrendingUp,
-    RefreshCw,
-    Clock,
-    Activity,
-    Search,
-    UserCheck,
+    Users,
+    Wallet,
 } from 'lucide-vue-next';
-import { ref, onMounted, computed } from 'vue';
-import { dashboard } from '@/routes';
+import { computed, onMounted, ref } from 'vue';
+import AdminTopbar from '@/components/admin/AdminTopbar.vue';
+import MembershipBadge from '@/components/admin/MembershipBadge.vue';
+import NrAvatar from '@/components/nr/NrAvatar.vue';
+import NrBadge from '@/components/nr/NrBadge.vue';
+import NrButton from '@/components/nr/NrButton.vue';
+import NrEmpty from '@/components/nr/NrEmpty.vue';
+import NrStatCard from '@/components/nr/NrStatCard.vue';
+import { useApi } from '@/composables/useApi';
+import {
+    daysUntil,
+    formatDate,
+    formatTime,
+    rupiah,
+    rupiahShort,
+} from '@/lib/format';
+import type { User } from '@/types';
+import type { Membership, Visit } from '@/types/models';
 
-defineOptions({
-    layout: {
-        breadcrumbs: [
-            {
-                title: 'Dashboard',
-                href: dashboard(),
-            },
-        ],
-    },
-});
-
-interface Stats {
+interface Summary {
     total_customers: number;
+    new_customers_this_month: number;
     active_memberships: number;
+    expiring_memberships: number;
     today_visits: number;
-    today_revenue: number;
-    total_revenue: number;
+    yesterday_visits: number;
+    low_stock_products: number;
+    today_revenue?: number;
+    yesterday_revenue?: number;
+    revenue_last_7_days?: { date: string; total: number }[];
 }
 
-interface Visit {
-    id: number;
-    customer_id: number;
-    membership_id: number;
-    check_in_time: string;
-    customer: {
-        id: number;
-        name: string;
-        email: string;
-        phone: string;
-    };
-    membership: {
-        id: number;
-        product?: {
-            name: string;
-        };
-    };
-}
-
-const stats = ref<Stats>({
-    total_customers: 0,
-    active_memberships: 0,
-    today_visits: 0,
-    today_revenue: 0,
-    total_revenue: 0,
-});
-
+const api = useApi();
+const user = computed(() => usePage().props.auth.user as User);
+const summary = ref<Summary | null>(null);
+const expiring = ref<Membership[]>([]);
 const visits = ref<Visit[]>([]);
-const isLoading = ref(true);
-const isRefreshing = ref(false);
-const searchQuerry = ref('');
 
-const formatRupiah = (value: number) => {
-    return new Intl.NumberFormat('id-ID', {
-        style: 'currency',
-        currency: 'IDR',
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-    }).format(value);
-};
-
-const formatTime = (dateTimeString: string) => {
-    const date = new Date(dateTimeString);
-
-    return date.toLocaleTimeString('id-ID', {
-        hour: '2-digit',
-        minute: '2-digit',
-    });
-};
-
-const fetchData = async (silent = false) => {
-    if (!silent) {
-        isLoading.value = true;
-    } else {
-        isRefreshing.value = true;
+const percentChange = (today: number, yesterday: number): string => {
+    if (!yesterday) {
+        return today ? 'Naik dari kemarin' : 'Sama dengan kemarin';
     }
 
+    const change = Math.round(((today - yesterday) / yesterday) * 100);
+
+    return `${change >= 0 ? '+' : ''}${change}% dari kemarin`;
+};
+
+const chart = computed(() => {
+    const days = summary.value?.revenue_last_7_days ?? [];
+    const max = Math.max(1, ...days.map((d) => d.total));
+
+    return days.map((d, i) => ({
+        ...d,
+        label: new Date(d.date)
+            .toLocaleDateString('id-ID', { weekday: 'short' })
+            .replace('.', ''),
+        height: Math.max(6, Math.round((d.total / max) * 100)),
+        isToday: i === days.length - 1,
+    }));
+});
+const weekTotal = computed(() =>
+    chart.value.reduce((sum, d) => sum + d.total, 0),
+);
+const todayLabel = new Date().toLocaleDateString('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+});
+
+onMounted(async () => {
     try {
-        // Fetch dashboard summary
-        const statsRes = await fetch('/api/dashboard', {
-            headers: { Accept: 'application/json' },
-        });
-        const statsData = await statsRes.json();
-
-        if (statsData.success) {
-            // Revenue fields are only returned to admins; keep zero defaults for staff.
-            stats.value = { ...stats.value, ...statsData.data };
-        }
-
-        // Fetch today's visits list
-        const visitsRes = await fetch('/api/visits/today', {
-            headers: { Accept: 'application/json' },
-        });
-        const visitsData = await visitsRes.json();
-
-        if (visitsData.success) {
-            visits.value = visitsData.data;
-        }
+        const [s, m, v] = await Promise.all([
+            api.get<Summary>('dashboard'),
+            api.get<Membership[]>('memberships', {
+                expiring_within_days: 7,
+                per_page: 4,
+            }),
+            api.get<Visit[]>('visits/today'),
+        ]);
+        summary.value = s.data;
+        expiring.value = m.data;
+        visits.value = v.data;
     } catch (error) {
-        console.error('Failed to fetch dashboard data', error);
-    } finally {
-        isLoading.value = false;
-        isRefreshing.value = false;
+        api.notifyError(error);
     }
-};
-
-onMounted(() => {
-    const page = usePage();
-
-    if (page.props.auth.user?.role !== 'admin') {
-        router.visit('/check-in');
-
-        return;
-    }
-
-    fetchData();
-});
-
-const filteredVisits = computed(() => {
-    if (!searchQuerry.value) {
-        return visits.value;
-    }
-
-    const query = searchQuerry.value.toLowerCase();
-
-    return visits.value.filter(
-        (v) =>
-            v.customer?.name?.toLowerCase().includes(query) ||
-            v.customer?.phone?.includes(query) ||
-            v.membership?.product?.name?.toLowerCase().includes(query),
-    );
-});
-
-// Busy rate calculator based on visits count
-const busyRatePercent = computed(() => {
-    const maxCapacity = 50; // Arbitrary capacity of gym
-    const percent = Math.round((stats.value.today_visits / maxCapacity) * 100);
-
-    return Math.min(percent, 100);
-});
-
-const busyRateStatus = computed(() => {
-    const percent = busyRatePercent.value;
-
-    if (percent < 30) {
-        return { label: 'Lancar', class: 'bg-[#a3e635]/20 text-[#a3e635]' };
-    }
-
-    if (percent < 70) {
-        return { label: 'Sedang', class: 'bg-orange-500/20 text-orange-400' };
-    }
-
-    return { label: 'Ramai', class: 'bg-red-500/20 text-red-400' };
 });
 </script>
 
 <template>
-    <Head title="Dashboard" />
+    <AdminTopbar
+        title="Dasbor"
+        :subtitle="`Selamat datang kembali, ${user.name} · ${todayLabel}`"
+    />
 
-    <div class="flex h-full flex-1 flex-col gap-6 p-6">
-        <!-- Welcome banner featuring brand identity -->
+    <section class="grid grid-cols-4 gap-5">
+        <NrStatCard
+            label="Total Pelanggan"
+            :value="summary?.total_customers ?? '–'"
+            :hint="
+                summary
+                    ? `+${summary.new_customers_this_month} pelanggan bulan ini`
+                    : undefined
+            "
+            :icon="Users"
+        />
+        <NrStatCard
+            label="Keanggotaan Aktif"
+            :value="summary?.active_memberships ?? '–'"
+            :hint="
+                summary?.total_customers
+                    ? `${Math.round((summary.active_memberships / summary.total_customers) * 100)}% dari total pelanggan`
+                    : undefined
+            "
+            :icon="Check"
+        />
+        <NrStatCard
+            label="Kunjungan Hari Ini"
+            :value="summary?.today_visits ?? '–'"
+            :hint="
+                summary
+                    ? percentChange(
+                          summary.today_visits,
+                          summary.yesterday_visits,
+                      )
+                    : undefined
+            "
+            :icon="TrendingUp"
+        />
+        <NrStatCard
+            v-if="summary?.today_revenue !== undefined"
+            label="Pendapatan Hari Ini"
+            :value="rupiah(summary.today_revenue)"
+            :hint="
+                percentChange(
+                    summary.today_revenue,
+                    summary.yesterday_revenue ?? 0,
+                )
+            "
+            :icon="Wallet"
+        />
+        <NrStatCard
+            v-else
+            label="Stok Menipis"
+            :value="summary?.low_stock_products ?? '–'"
+            hint="produk perlu ditambah stoknya"
+            hint-tone="muted"
+            :icon="Wallet"
+        />
+    </section>
+
+    <section class="grid grid-cols-[1.5fr_1fr] gap-5">
         <div
-            class="relative overflow-hidden rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-950"
+            v-if="summary?.revenue_last_7_days"
+            class="nr-card flex flex-col gap-6 p-6"
         >
-            <div class="absolute -top-16 -right-16 opacity-10 dark:opacity-5">
-                <img
-                    src="/NRGYM-LOGO.png"
-                    alt="NR GYM Watermark"
-                    class="h-64 w-64 object-contain invert filter dark:invert-0"
-                />
-            </div>
-            <div
-                class="flex flex-col justify-between gap-4 md:flex-row md:items-center"
-            >
-                <div>
-                    <h1 class="text-2xl font-bold tracking-tight">
-                        Selamat Datang di
-                        <span
-                            class="text-[#a3e635] drop-shadow-[0_0_10px_rgba(163,230,53,0.15)]"
-                            >NR GYM</span
-                        >
-                        Fitness Center
-                    </h1>
-                    <p class="mt-1 text-sm text-muted-foreground">
-                        Monitor operasional harian, pendaftaran pelanggan, dan
-                        pendapatan secara real-time.
-                    </p>
+            <div class="flex items-start justify-between">
+                <div class="flex flex-col gap-1">
+                    <h2 class="nr-h2">Pendapatan 7 Hari Terakhir</h2>
+                    <span class="text-sm text-nr-muted"
+                        >Total {{ rupiah(weekTotal) }}</span
+                    >
                 </div>
-                <button
-                    @click="fetchData(true)"
-                    :disabled="isRefreshing"
-                    class="flex items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-100 px-4 py-2 text-sm font-medium transition hover:bg-zinc-200 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:bg-zinc-800"
+                <Link href="/purchase-history">
+                    <NrButton variant="outline" size="sm"
+                        ><CalendarDays class="h-4 w-4" /> Minggu ini</NrButton
+                    >
+                </Link>
+            </div>
+            <div class="flex h-56 items-end justify-between gap-4">
+                <div
+                    v-for="bar in chart"
+                    :key="bar.date"
+                    class="flex h-full flex-1 flex-col items-center justify-end gap-2"
                 >
-                    <RefreshCw
-                        class="h-4 w-4"
-                        :class="{ 'animate-spin': isRefreshing }"
+                    <span
+                        :class="[
+                            'text-xs',
+                            bar.isToday
+                                ? 'font-semibold text-nr-ink'
+                                : 'text-nr-muted',
+                        ]"
+                        >{{ rupiahShort(bar.total) }}</span
+                    >
+                    <span
+                        :class="[
+                            'w-full max-w-[44px] rounded-lg',
+                            bar.isToday
+                                ? 'bg-nr-ink'
+                                : bar.height > 60
+                                  ? 'bg-nr-green-400'
+                                  : 'bg-nr-green-200',
+                        ]"
+                        :style="{ height: `${bar.height}%` }"
                     />
-                    Refresh Data
-                </button>
-            </div>
-        </div>
-
-        <!-- Skeleton Loading State -->
-        <div v-if="isLoading" class="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <div
-                v-for="i in 4"
-                :key="i"
-                class="h-32 animate-pulse rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
-            ></div>
-        </div>
-
-        <!-- Stats Grid with Neon Lime accent glow -->
-        <div v-else class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <!-- Total Customers -->
-            <div
-                class="group relative overflow-hidden rounded-xl border border-zinc-200 bg-white p-6 shadow-sm transition hover:border-[#a3e635]/40 dark:border-zinc-800 dark:bg-zinc-900"
-            >
-                <div class="flex items-center justify-between">
-                    <span class="text-sm font-medium text-muted-foreground"
-                        >Total Pelanggan</span
+                    <span
+                        :class="[
+                            'text-sm capitalize',
+                            bar.isToday ? 'font-semibold' : 'text-nr-muted',
+                        ]"
+                        >{{ bar.label }}</span
                     >
-                    <div
-                        class="rounded-lg bg-zinc-100 p-2 text-muted-foreground transition group-hover:bg-[#a3e635]/10 group-hover:text-[#a3e635] dark:bg-zinc-800"
-                    >
-                        <Users class="h-5 w-5" />
-                    </div>
-                </div>
-                <div class="mt-4">
-                    <h2 class="text-3xl font-bold tracking-tight">
-                        {{ stats.total_customers }}
-                    </h2>
-                    <p class="mt-1 text-xs text-muted-foreground">
-                        Member terdaftar di sistem
-                    </p>
-                </div>
-            </div>
-
-            <!-- Active Memberships -->
-            <div
-                class="group relative overflow-hidden rounded-xl border border-zinc-200 bg-white p-6 shadow-sm transition hover:border-[#a3e635]/40 dark:border-zinc-800 dark:bg-zinc-900"
-            >
-                <div class="flex items-center justify-between">
-                    <span class="text-sm font-medium text-muted-foreground"
-                        >Membership Aktif</span
-                    >
-                    <div
-                        class="rounded-lg bg-zinc-100 p-2 text-muted-foreground transition group-hover:bg-[#a3e635]/10 group-hover:text-[#a3e635] dark:bg-zinc-800"
-                    >
-                        <CreditCard class="h-5 w-5" />
-                    </div>
-                </div>
-                <div class="mt-4">
-                    <h2
-                        class="text-3xl font-bold tracking-tight text-[#a3e635] drop-shadow-[0_0_12px_rgba(163,230,53,0.15)]"
-                    >
-                        {{ stats.active_memberships }}
-                    </h2>
-                    <p class="mt-1 text-xs text-muted-foreground">
-                        Masa berlaku belum kedaluwarsa
-                    </p>
-                </div>
-            </div>
-
-            <!-- Today's Visits -->
-            <div
-                class="group relative overflow-hidden rounded-xl border border-zinc-200 bg-white p-6 shadow-sm transition hover:border-[#a3e635]/40 dark:border-zinc-800 dark:bg-zinc-900"
-            >
-                <div class="flex items-center justify-between">
-                    <span class="text-sm font-medium text-muted-foreground"
-                        >Kunjungan Hari Ini</span
-                    >
-                    <div
-                        class="rounded-lg bg-zinc-100 p-2 text-muted-foreground transition group-hover:bg-[#a3e635]/10 group-hover:text-[#a3e635] dark:bg-zinc-800"
-                    >
-                        <Calendar class="h-5 w-5" />
-                    </div>
-                </div>
-                <div class="mt-4">
-                    <h2 class="text-3xl font-bold tracking-tight">
-                        {{ stats.today_visits }}
-                    </h2>
-                    <p class="mt-1 text-xs text-muted-foreground">
-                        Check-in absensi hari ini
-                    </p>
-                </div>
-            </div>
-
-            <!-- Today's Revenue -->
-            <div
-                class="group relative overflow-hidden rounded-xl border border-zinc-200 bg-white p-6 shadow-sm transition hover:border-[#a3e635]/40 dark:border-zinc-800 dark:bg-zinc-900"
-            >
-                <div class="flex items-center justify-between">
-                    <span class="text-sm font-medium text-muted-foreground"
-                        >Pendapatan Hari Ini</span
-                    >
-                    <div
-                        class="rounded-lg bg-zinc-100 p-2 text-muted-foreground transition group-hover:bg-[#a3e635]/10 group-hover:text-[#a3e635] dark:bg-zinc-800"
-                    >
-                        <TrendingUp class="h-5 w-5" />
-                    </div>
-                </div>
-                <div class="mt-4">
-                    <h2
-                        class="text-2xl font-bold tracking-tight text-[#a3e635]"
-                    >
-                        {{ formatRupiah(stats.today_revenue) }}
-                    </h2>
-                    <p class="mt-1 text-xs text-muted-foreground">
-                        Total penjualan & paket hari ini
-                    </p>
                 </div>
             </div>
         </div>
 
-        <!-- Charts and Lists Layout -->
-        <div class="grid gap-6 md:grid-cols-3">
-            <!-- Left panel: Occupancy / Gym Status -->
+        <div
+            :class="[
+                'nr-card flex flex-col gap-4 p-6',
+                !summary?.revenue_last_7_days && 'col-span-2',
+            ]"
+        >
+            <div class="flex flex-col gap-1">
+                <h2 class="nr-h2">Keanggotaan Segera Berakhir</h2>
+                <span class="text-sm text-nr-muted">7 hari ke depan</span>
+            </div>
+            <NrEmpty
+                v-if="expiring.length === 0"
+                message="Tidak ada keanggotaan yang segera berakhir."
+            />
             <div
-                class="flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
+                v-for="m in expiring"
+                :key="m.id"
+                class="flex items-center gap-3"
             >
-                <div>
-                    <div class="flex items-center gap-2">
-                        <Activity class="h-5 w-5 text-[#a3e635]" />
-                        <h3 class="text-lg font-semibold">
-                            Tingkat Okupansi Gym
-                        </h3>
-                    </div>
-                    <p class="mt-1 text-xs text-muted-foreground">
-                        Estimasi kepadatan ruangan gym secara real-time.
-                    </p>
+                <NrAvatar :name="m.customer?.name" />
+                <div class="flex min-w-0 flex-1 flex-col">
+                    <span class="truncate text-sm font-medium">{{
+                        m.customer?.name
+                    }}</span>
+                    <span class="text-xs text-nr-muted"
+                        >Paket {{ m.product?.name }}</span
+                    >
+                </div>
+                <NrBadge
+                    :tone="daysUntil(m.end_date) <= 2 ? 'danger' : 'warning'"
+                >
+                    {{ daysUntil(m.end_date) }} hari lagi
+                </NrBadge>
+            </div>
+            <Link href="/customers?status=expiring" class="mt-auto">
+                <NrButton variant="outline" block
+                    ><ArrowRight class="h-4 w-4" /> Lihat semua</NrButton
+                >
+            </Link>
+        </div>
+    </section>
 
-                    <!-- Large round meter or dynamic bars -->
-                    <div class="mt-8 flex flex-col items-center justify-center">
-                        <div
-                            class="relative flex h-36 w-36 items-center justify-center rounded-full border-8 border-zinc-100 dark:border-zinc-800"
-                        >
-                            <div
-                                class="absolute inset-0 rounded-full border-8 border-transparent border-t-[#a3e635] border-r-[#a3e635] transition-all duration-1000"
-                                :style="{
-                                    transform: `rotate(${busyRatePercent * 3.6}deg)`,
-                                }"
-                            ></div>
-                            <div class="text-center">
-                                <span class="text-3xl font-extrabold"
-                                    >{{ busyRatePercent }}%</span
-                                >
-                                <p class="mt-1 text-xs text-muted-foreground">
-                                    Kapasitas
-                                </p>
+    <section class="nr-card overflow-hidden">
+        <div class="flex items-center justify-between p-6">
+            <h2 class="nr-h2">Kunjungan Hari Ini</h2>
+            <Link href="/check-in"
+                ><NrButton
+                    ><ScanLine class="h-4 w-4" /> Catat Presensi</NrButton
+                ></Link
+            >
+        </div>
+        <table class="nr-table">
+            <thead>
+                <tr>
+                    <th>Pelanggan</th>
+                    <th>Paket</th>
+                    <th>Jam Masuk</th>
+                    <th>Berlaku s/d</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr v-for="visit in visits" :key="visit.id">
+                    <td>
+                        <div class="flex items-center gap-3">
+                            <NrAvatar :name="visit.customer?.name" />
+                            <div class="flex flex-col">
+                                <span class="font-medium">{{
+                                    visit.customer?.name
+                                }}</span>
+                                <span class="text-xs text-nr-muted">{{
+                                    visit.customer?.phone
+                                }}</span>
                             </div>
                         </div>
-                    </div>
-                </div>
-
-                <div class="mt-6 space-y-4">
-                    <div
-                        class="flex items-center justify-between border-t border-zinc-100 pt-4 dark:border-zinc-800"
-                    >
-                        <span class="text-sm text-muted-foreground"
-                            >Status Kepadatan</span
-                        >
-                        <span
-                            class="rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                            :class="busyRateStatus.class"
-                        >
-                            {{ busyRateStatus.label }}
-                        </span>
-                    </div>
-                    <div class="flex items-center justify-between">
-                        <span class="text-sm text-muted-foreground"
-                            >Total Omset Pendapatan</span
-                        >
-                        <span
-                            class="text-sm font-bold text-zinc-900 dark:text-zinc-100"
-                        >
-                            {{ formatRupiah(stats.total_revenue) }}
-                        </span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Right panel (occupies 2/3): Today's visitor lists -->
-            <div
-                class="flex flex-col gap-4 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm md:col-span-2 dark:border-zinc-800 dark:bg-zinc-900"
-            >
-                <div
-                    class="flex flex-col justify-between gap-4 border-b border-zinc-100 pb-4 sm:flex-row sm:items-center dark:border-zinc-800"
-                >
-                    <div>
-                        <h3
-                            class="flex items-center gap-2 text-lg font-semibold"
-                        >
-                            <UserCheck class="h-5 w-5 text-[#a3e635]" />
-                            Kunjungan Member Hari Ini
-                        </h3>
-                        <p class="mt-0.5 text-xs text-muted-foreground">
-                            Daftar pelanggan yang masuk berlatih hari ini.
-                        </p>
-                    </div>
-
-                    <!-- Search within today's visitors -->
-                    <div class="relative w-full sm:w-64">
-                        <Search
-                            class="absolute top-2.5 left-3 h-4 w-4 text-muted-foreground"
-                        />
-                        <input
-                            v-model="searchQuerry"
-                            type="text"
-                            placeholder="Cari member / paket..."
-                            class="w-full rounded-xl border border-zinc-200 bg-zinc-50 py-2 pr-4 pl-9 text-sm transition focus:border-[#a3e635] focus:outline-none dark:border-zinc-800 dark:bg-zinc-950"
-                        />
-                    </div>
-                </div>
-
-                <!-- Visitors List container -->
-                <div
-                    class="max-h-[360px] min-h-[300px] flex-1 overflow-y-auto pr-2"
-                >
-                    <div v-if="isLoading" class="space-y-3">
-                        <div
-                            v-for="i in 3"
-                            :key="i"
-                            class="h-16 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-800"
-                        ></div>
-                    </div>
-
-                    <div
-                        v-else-if="filteredVisits.length === 0"
-                        class="flex h-full flex-col items-center justify-center gap-2 py-12 text-center text-muted-foreground"
-                    >
-                        <Clock class="h-10 w-10 opacity-30" />
-                        <p class="text-sm">
-                            Belum ada kunjungan terdaftar hari ini.
-                        </p>
-                    </div>
-
-                    <div v-else class="space-y-3">
-                        <div
-                            v-for="visit in filteredVisits"
-                            :key="visit.id"
-                            class="group flex items-center justify-between rounded-xl border border-zinc-100 bg-zinc-50/50 p-4 transition hover:border-[#a3e635]/20 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950/30 dark:hover:bg-zinc-950/60"
-                        >
-                            <div class="flex items-center gap-3">
-                                <div
-                                    class="flex h-10 w-10 items-center justify-center rounded-full border border-[#a3e635]/20 bg-[#a3e635]/10 text-sm font-bold text-[#a3e635]"
-                                >
-                                    {{
-                                        visit.customer?.name
-                                            ? visit.customer.name
-                                                  .substring(0, 2)
-                                                  .toUpperCase()
-                                            : '?'
-                                    }}
-                                </div>
-                                <div>
-                                    <h4
-                                        class="text-sm font-medium text-zinc-900 dark:text-zinc-100"
-                                    >
-                                        {{ visit.customer?.name || 'N/A' }}
-                                    </h4>
-                                    <div class="mt-1 flex items-center gap-2">
-                                        <span
-                                            class="flex items-center gap-1 text-xs text-muted-foreground"
-                                        >
-                                            <Clock class="h-3 w-3" />
-                                            {{
-                                                formatTime(visit.check_in_time)
-                                            }}
-                                        </span>
-                                        <span
-                                            class="rounded-full bg-zinc-200 px-2 py-0.5 text-[10px] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
-                                        >
-                                            {{
-                                                visit.membership?.product
-                                                    ?.name || 'Harian/Visit'
-                                            }}
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
-                            <span
-                                class="rounded-lg border border-green-500/10 bg-green-500/10 px-2 py-1 text-xs font-medium text-green-500 dark:text-green-400"
-                            >
-                                Di Gym
-                            </span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+                    </td>
+                    <td>{{ visit.membership?.product?.name }}</td>
+                    <td>{{ formatTime(visit.check_in_time) }}</td>
+                    <td>{{ formatDate(visit.membership?.end_date) }}</td>
+                    <td><MembershipBadge :membership="visit.membership" /></td>
+                </tr>
+            </tbody>
+        </table>
+        <NrEmpty
+            v-if="visits.length === 0"
+            message="Belum ada kunjungan hari ini."
+        />
+    </section>
 </template>

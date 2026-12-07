@@ -1,828 +1,481 @@
 <script setup lang="ts">
-import { Head, usePage } from '@inertiajs/vue3';
+import { usePage } from '@inertiajs/vue3';
 import {
-    Users,
-    Search,
-    Plus,
-    Edit2,
-    Trash2,
-    Calendar,
-    DollarSign,
-    Phone,
-    MapPin,
+    Download,
+    Filter,
     Mail,
-    ShieldAlert,
+    Pencil,
+    Phone,
+    Plus,
+    Trash2,
+    UserRound,
 } from 'lucide-vue-next';
-import { ref, onMounted, computed } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
-import { Button } from '@/components/ui/button';
+import AdminTopbar from '@/components/admin/AdminTopbar.vue';
+import MembershipBadge from '@/components/admin/MembershipBadge.vue';
+import NrAvatar from '@/components/nr/NrAvatar.vue';
+import NrBadge from '@/components/nr/NrBadge.vue';
+import NrButton from '@/components/nr/NrButton.vue';
+import NrConfirm from '@/components/nr/NrConfirm.vue';
+import NrEmpty from '@/components/nr/NrEmpty.vue';
+import NrField from '@/components/nr/NrField.vue';
+import NrModal from '@/components/nr/NrModal.vue';
+import NrPagination from '@/components/nr/NrPagination.vue';
+import NrSegmented from '@/components/nr/NrSegmented.vue';
+import NrSelect from '@/components/nr/NrSelect.vue';
+import { ApiError, useApi } from '@/composables/useApi';
 import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogFooter,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import {
-    Sheet,
-    SheetContent,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
-import { getCsrfToken } from '@/lib/utils';
+    formatDate,
+    formatDateTime,
+    paymentMethodLabel,
+    rupiah,
+} from '@/lib/format';
+import type { User } from '@/types';
+import type { Customer, Payment, Product, Visit } from '@/types/models';
 
-defineOptions({
-    layout: {
-        breadcrumbs: [
-            {
-                title: 'Daftar Pelanggan',
-                href: '/customers',
-            },
-        ],
-    },
-});
+type Status = 'all' | 'active' | 'expiring' | 'inactive';
 
-interface Customer {
-    id: number;
-    name: string;
-    email: string | null;
-    phone: string;
-    address: string | null;
-}
-
-interface Payment {
-    id: number;
-    invoice_number: string;
-    total_amount: number;
-    payment_method: string;
-    status: string;
-    paid_at: string;
-}
-
-interface Visit {
-    id: number;
-    check_in_time: string;
-    membership?: {
-        product?: {
-            name: string;
-        };
-    };
-}
+const api = useApi();
+const isAdmin = computed(
+    () => (usePage().props.auth.user as User).role === 'admin',
+);
+const params = new URLSearchParams(window.location.search);
 
 const customers = ref<Customer[]>([]);
-const isLoading = ref(true);
-const searchQuery = ref('');
+const meta = ref({ current_page: 1, last_page: 1, total: 0, per_page: 8 });
+const stats = ref({ all: 0, active: 0, expiring: 0, inactive: 0 });
+const packages = ref<Product[]>([]);
+const loading = ref(true);
+const filters = reactive({
+    status: (params.get('status') as Status) ?? 'all',
+    search: params.get('search') ?? '',
+    product_id: null as number | null,
+    page: 1,
+});
+const showFilter = ref(false);
 
-const page = usePage();
-const isAdmin = computed(() => page.props.auth.user?.role === 'admin');
+const tabs = computed(() => [
+    { value: 'all' as Status, label: 'Semua', count: stats.value.all },
+    { value: 'active' as Status, label: 'Aktif', count: stats.value.active },
+    {
+        value: 'expiring' as Status,
+        label: 'Segera Berakhir',
+        count: stats.value.expiring,
+    },
+    {
+        value: 'inactive' as Status,
+        label: 'Tidak Aktif',
+        count: stats.value.inactive,
+    },
+]);
 
-// Dialogs and Drawer States
-const isAddEditOpen = ref(false);
-const isDeleteOpen = ref(false);
-const isDrawerOpen = ref(false);
-
-const selectedCustomer = ref<Customer | null>(null);
-const currentCustomerPayments = ref<Payment[]>([]);
-const currentCustomerVisits = ref<Visit[]>([]);
-const isDrawerLoading = ref(false);
-
-// Form Fields
-const form = ref({
-    id: null as number | null,
-    name: '',
-    email: '',
-    phone: '',
-    address: '',
+const query = () => ({
+    status: filters.status === 'all' ? null : filters.status,
+    search: filters.search,
+    product_id: filters.product_id,
 });
 
-const formErrors = ref({
-    name: '',
-    email: '',
-    phone: '',
-    address: '',
-});
+const load = async () => {
+    loading.value = true;
 
-const formatRupiah = (value: number) => {
-    return new Intl.NumberFormat('id-ID', {
-        style: 'currency',
-        currency: 'IDR',
-        minimumFractionDigits: 0,
-    }).format(value);
+    try {
+        const [list, s] = await Promise.all([
+            api.get<Customer[]>('customers', {
+                ...query(),
+                page: filters.page,
+                per_page: 8,
+            }),
+            api.get<typeof stats.value>('customers/stats'),
+        ]);
+        customers.value = list.data;
+        meta.value = list.meta!;
+        stats.value = s.data;
+    } catch (error) {
+        api.notifyError(error);
+    } finally {
+        loading.value = false;
+    }
 };
 
-const formatDate = (dateString: string | null) => {
-    if (!dateString) {
-        return '-';
-    }
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+const onSearch = (value: string) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+        filters.search = value;
+    }, 300);
+};
 
-    const date = new Date(dateString);
+watch(
+    () => [filters.status, filters.search, filters.product_id],
+    () => {
+        filters.page = 1;
+        load();
+    },
+);
 
-    return date.toLocaleDateString('id-ID', {
-        day: '2-digit',
-        month: 'long',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
+const exportCsv = () => {
+    window.location.href = api.exportUrl('customers/export', query());
+};
+
+/* ---- Tambah / Edit ---- */
+const formOpen = ref(false);
+const saving = ref(false);
+const editing = ref<Customer | null>(null);
+const form = reactive({ name: '', phone: '', email: '' });
+const errors = ref<Record<string, string | undefined>>({});
+
+const openForm = (customer: Customer | null = null) => {
+    editing.value = customer;
+    Object.assign(form, {
+        name: customer?.name ?? '',
+        phone: customer?.phone ?? '',
+        email: customer?.email ?? '',
     });
+    errors.value = {};
+    formOpen.value = true;
 };
 
-const fetchCustomers = async () => {
-    isLoading.value = true;
+const save = async () => {
+    saving.value = true;
+    errors.value = {};
+    const payload = { ...form, email: form.email || null };
 
     try {
-        const res = await fetch('/api/customers?per_page=100', {
-            headers: { Accept: 'application/json' },
-        });
-        const data = await res.json();
-
-        if (data.success) {
-            customers.value = data.data;
-        }
+        const result = editing.value
+            ? await api.put(`customers/${editing.value.id}`, payload)
+            : await api.post('customers', payload);
+        formOpen.value = false;
+        toast(result.message);
+        await load();
     } catch (error) {
-        console.error('Failed to fetch customers', error);
-        toast.error('Gagal mengambil data pelanggan');
+        if (error instanceof ApiError && error.errors) {
+            errors.value = {
+                name: error.field('name'),
+                phone: error.field('phone'),
+                email: error.field('email'),
+            };
+        } else {
+            api.notifyError(error);
+        }
     } finally {
-        isLoading.value = false;
+        saving.value = false;
     }
 };
 
-onMounted(() => {
-    fetchCustomers();
-});
-
-const filteredCustomers = computed(() => {
-    if (!searchQuery.value) {
-        return customers.value;
-    }
-
-    const query = searchQuery.value.toLowerCase();
-
-    return customers.value.filter(
-        (c) =>
-            c.name.toLowerCase().includes(query) ||
-            (c.email ?? '').toLowerCase().includes(query) ||
-            c.phone.includes(query) ||
-            (c.address ?? '').toLowerCase().includes(query),
-    );
-});
-
-const openAddDialog = () => {
-    form.value = { id: null, name: '', email: '', phone: '', address: '' };
-    formErrors.value = { name: '', email: '', phone: '', address: '' };
-    isAddEditOpen.value = true;
+/* ---- Hapus ---- */
+const deleting = ref<Customer | null>(null);
+const deleteOpen = ref(false);
+const removing = ref(false);
+const askDelete = (customer: Customer) => {
+    deleting.value = customer;
+    deleteOpen.value = true;
 };
-
-const openEditDialog = (customer: Customer) => {
-    form.value = {
-        ...customer,
-        email: customer.email ?? '',
-        address: customer.address ?? '',
-    };
-    formErrors.value = { name: '', email: '', phone: '', address: '' };
-    isAddEditOpen.value = true;
-};
-
-const openDeleteDialog = (customer: Customer) => {
-    selectedCustomer.value = customer;
-    isDeleteOpen.value = true;
-};
-
-const handleSaveCustomer = async () => {
-    // Basic validation
-    let hasError = false;
-    formErrors.value = { name: '', email: '', phone: '', address: '' };
-
-    if (!form.value.name) {
-        formErrors.value.name = 'Nama lengkap wajib diisi';
-        hasError = true;
-    }
-
-    if (!form.value.email) {
-        formErrors.value.email = 'Email wajib diisi';
-        hasError = true;
-    }
-
-    if (!form.value.phone) {
-        formErrors.value.phone = 'No. Telepon wajib diisi';
-        hasError = true;
-    }
-
-    if (!form.value.address) {
-        formErrors.value.address = 'Alamat wajib diisi';
-        hasError = true;
-    }
-
-    if (hasError) {
+const remove = async () => {
+    if (!deleting.value) {
         return;
     }
 
-    const isEdit = form.value.id !== null;
-    const url = isEdit ? `/api/customers/${form.value.id}` : '/api/customers';
-    const method = isEdit ? 'PUT' : 'POST';
+    removing.value = true;
 
     try {
-        const res = await fetch(url, {
-            method,
-            headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': getCsrfToken(),
-            },
-            body: JSON.stringify(form.value),
-        });
-        const result = await res.json();
-
-        if (result.success) {
-            toast.success(
-                isEdit
-                    ? 'Data pelanggan berhasil diperbarui!'
-                    : 'Pelanggan baru berhasil ditambahkan!',
-            );
-            isAddEditOpen.value = false;
-            fetchCustomers();
-        } else {
-            toast.error(result.message || 'Gagal menyimpan data');
-
-            if (result.errors) {
-                if (typeof result.errors === 'object') {
-                    if (result.errors.name) {
-                        formErrors.value.name = Array.isArray(
-                            result.errors.name,
-                        )
-                            ? result.errors.name[0]
-                            : result.errors.name;
-                    }
-
-                    if (result.errors.email) {
-                        formErrors.value.email = Array.isArray(
-                            result.errors.email,
-                        )
-                            ? result.errors.email[0]
-                            : result.errors.email;
-                    }
-
-                    if (result.errors.phone) {
-                        formErrors.value.phone = Array.isArray(
-                            result.errors.phone,
-                        )
-                            ? result.errors.phone[0]
-                            : result.errors.phone;
-                    }
-
-                    if (result.errors.address) {
-                        formErrors.value.address = Array.isArray(
-                            result.errors.address,
-                        )
-                            ? result.errors.address[0]
-                            : result.errors.address;
-                    }
-                } else if (typeof result.errors === 'string') {
-                    const errMsg = result.errors.toLowerCase();
-
-                    if (errMsg.includes('email')) {
-                        formErrors.value.email = result.errors;
-                    } else if (errMsg.includes('phone')) {
-                        formErrors.value.phone = result.errors;
-                    } else if (errMsg.includes('name')) {
-                        formErrors.value.name = result.errors;
-                    } else if (errMsg.includes('address')) {
-                        formErrors.value.address = result.errors;
-                    }
-                }
-            }
-        }
+        const result = await api.del(`customers/${deleting.value.id}`);
+        deleteOpen.value = false;
+        toast(result.message);
+        await load();
     } catch (error) {
-        console.error('Error saving customer', error);
-        toast.error('Terjadi kesalahan koneksi server');
-    }
-};
-
-const handleDeleteCustomer = async () => {
-    if (!selectedCustomer.value) {
-        return;
-    }
-
-    try {
-        const res = await fetch(`/api/customers/${selectedCustomer.value.id}`, {
-            method: 'DELETE',
-            headers: {
-                Accept: 'application/json',
-                'X-CSRF-TOKEN': getCsrfToken(),
-            },
-        });
-        const result = await res.json();
-
-        if (result.success) {
-            toast.success('Pelanggan berhasil dihapus!');
-            isDeleteOpen.value = false;
-            fetchCustomers();
-        } else {
-            toast.error(result.message || 'Gagal menghapus pelanggan');
-        }
-    } catch (error) {
-        console.error('Error deleting customer', error);
-        toast.error('Terjadi kesalahan koneksi server');
-    }
-};
-
-const handleOpenDrawer = async (customer: Customer) => {
-    selectedCustomer.value = customer;
-    isDrawerOpen.value = true;
-    isDrawerLoading.value = true;
-    currentCustomerPayments.value = [];
-    currentCustomerVisits.value = [];
-
-    try {
-        // Fetch payment history
-        const payRes = await fetch(`/api/customers/${customer.id}/payments`, {
-            headers: { Accept: 'application/json' },
-        });
-        const payData = await payRes.json();
-
-        if (payData.success) {
-            currentCustomerPayments.value = payData.data;
-        }
-
-        // Fetch visit history
-        const visitRes = await fetch(`/api/customers/${customer.id}/visits`, {
-            headers: { Accept: 'application/json' },
-        });
-        const visitData = await visitRes.json();
-
-        if (visitData.success) {
-            currentCustomerVisits.value = visitData.data;
-        }
-    } catch (error) {
-        console.error('Failed to load customer details', error);
+        api.notifyError(error);
     } finally {
-        isDrawerLoading.value = false;
+        removing.value = false;
     }
 };
+
+/* ---- Detail ---- */
+const detail = ref<Customer | null>(null);
+const detailOpen = ref(false);
+const history = ref<{ payments: Payment[]; visits: Visit[] }>({
+    payments: [],
+    visits: [],
+});
+const openDetail = async (customer: Customer) => {
+    detail.value = customer;
+    detailOpen.value = true;
+    history.value = { payments: [], visits: [] };
+
+    try {
+        const [p, v] = await Promise.all([
+            api.get<Payment[]>(`customers/${customer.id}/payments`, {
+                per_page: 5,
+            }),
+            api.get<Visit[]>(`customers/${customer.id}/visits`, {
+                per_page: 5,
+            }),
+        ]);
+        history.value = { payments: p.data, visits: v.data };
+    } catch (error) {
+        api.notifyError(error);
+    }
+};
+
+onMounted(async () => {
+    await load();
+
+    try {
+        packages.value = (
+            await api.get<Product[]>('products', {
+                type: 'Membership',
+                per_page: 100,
+            })
+        ).data;
+    } catch {
+        packages.value = [];
+    }
+});
 </script>
 
 <template>
-    <Head title="Manajemen Pelanggan" />
+    <AdminTopbar
+        title="Pelanggan"
+        subtitle="Kelola data member dan status keanggotaan"
+        search-placeholder="Cari nama, telepon, email…"
+        @search="onSearch"
+    />
 
-    <div class="flex flex-col gap-6 p-6">
-        <!-- Top bar & Search Actions -->
-        <div
-            class="flex flex-col items-stretch justify-between gap-4 sm:flex-row sm:items-center"
-        >
-            <div class="relative max-w-md flex-1">
-                <Search
-                    class="absolute top-2.5 left-3 h-4 w-4 text-muted-foreground"
+    <div class="flex items-center justify-between gap-4">
+        <NrSegmented v-model="filters.status" :options="tabs" />
+        <div class="relative flex items-center gap-3">
+            <NrButton variant="outline" @click="showFilter = !showFilter">
+                <Filter class="h-4 w-4" /> Filter
+                <span
+                    v-if="filters.product_id"
+                    class="h-2 w-2 rounded-full bg-nr-green-700"
                 />
-                <input
-                    v-model="searchQuery"
-                    type="text"
-                    placeholder="Cari pelanggan berdasarkan nama, telepon, email..."
-                    class="w-full rounded-xl border border-zinc-200 bg-white py-2 pr-4 pl-9 text-sm transition focus:border-[#a3e635] focus:outline-none dark:border-zinc-800 dark:bg-zinc-950"
+            </NrButton>
+            <div
+                v-if="showFilter"
+                class="absolute top-12 left-0 z-30 w-64 rounded-2xl border border-nr-border bg-nr-surface p-4 shadow-lg"
+            >
+                <NrSelect
+                    v-model="filters.product_id"
+                    label="Paket aktif"
+                    :options="[
+                        { value: null, label: 'Semua paket' },
+                        ...packages.map((p) => ({
+                            value: p.id,
+                            label: p.name,
+                        })),
+                    ]"
                 />
             </div>
-            <Button
-                @click="openAddDialog"
-                class="flex items-center gap-2 rounded-xl bg-[#a3e635] font-semibold text-black transition hover:bg-[#8ecb2d]"
+            <NrButton variant="outline" @click="exportCsv"
+                ><Download class="h-4 w-4" /> Ekspor</NrButton
             >
-                <Plus class="h-4 w-4" />
-                Tambah Pelanggan
-            </Button>
+            <NrButton @click="openForm()"
+                ><Plus class="h-4 w-4" /> Tambah Pelanggan</NrButton
+            >
         </div>
-
-        <!-- Table Container with custom Lime aesthetics -->
-        <div
-            class="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
-        >
-            <div class="overflow-x-auto">
-                <table class="w-full border-collapse text-left text-sm">
-                    <thead>
-                        <tr
-                            class="border-b border-zinc-200 bg-zinc-50 font-medium text-muted-foreground dark:border-zinc-800 dark:bg-zinc-950/40"
-                        >
-                            <th class="px-6 py-4">Nama Pelanggan</th>
-                            <th class="px-6 py-4">Kontak</th>
-                            <th class="px-6 py-4">Alamat</th>
-                            <th v-if="isAdmin" class="px-6 py-4 text-right">
-                                Aksi
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody
-                        class="divide-y divide-zinc-200 dark:divide-zinc-800"
-                    >
-                        <tr v-if="isLoading">
-                            <td
-                                :colspan="isAdmin ? 4 : 3"
-                                class="px-6 py-12 text-center text-muted-foreground"
-                            >
-                                <span
-                                    class="inline-block animate-pulse text-[#a3e635]"
-                                    >Memuat data pelanggan...</span
-                                >
-                            </td>
-                        </tr>
-                        <tr
-                            v-else-if="filteredCustomers.length === 0"
-                            class="text-zinc-500"
-                        >
-                            <td
-                                :colspan="isAdmin ? 4 : 3"
-                                class="px-6 py-12 text-center text-muted-foreground"
-                            >
-                                <div class="flex flex-col items-center gap-2">
-                                    <Users class="h-8 w-8 opacity-30" />
-                                    <p>Tidak ada pelanggan terdaftar.</p>
-                                </div>
-                            </td>
-                        </tr>
-                        <tr
-                            v-else
-                            v-for="customer in filteredCustomers"
-                            :key="customer.id"
-                            class="group cursor-pointer transition hover:bg-zinc-50/50 dark:hover:bg-zinc-950/20"
-                            @click="handleOpenDrawer(customer)"
-                        >
-                            <td class="px-6 py-4">
-                                <div class="flex items-center gap-3">
-                                    <div
-                                        class="flex h-9 w-9 items-center justify-center rounded-full border border-[#a3e635]/20 bg-[#a3e635]/10 text-xs font-bold text-[#a3e635]"
-                                    >
-                                        {{
-                                            customer.name
-                                                .substring(0, 2)
-                                                .toUpperCase()
-                                        }}
-                                    </div>
-                                    <span
-                                        class="font-medium text-zinc-900 transition group-hover:text-[#a3e635] dark:text-zinc-100"
-                                    >
-                                        {{ customer.name }}
-                                    </span>
-                                </div>
-                            </td>
-                            <td class="px-6 py-4">
-                                <div class="flex flex-col gap-0.5">
-                                    <span
-                                        class="flex items-center gap-1 text-xs text-muted-foreground"
-                                    >
-                                        <Mail class="h-3 w-3" />
-                                        {{ customer.email }}
-                                    </span>
-                                    <span
-                                        class="flex items-center gap-1 text-xs text-muted-foreground"
-                                    >
-                                        <Phone class="h-3 w-3" />
-                                        {{ customer.phone }}
-                                    </span>
-                                </div>
-                            </td>
-                            <td
-                                class="max-w-xs truncate px-6 py-4 text-muted-foreground"
-                            >
-                                <span class="flex items-center gap-1 text-xs">
-                                    <MapPin class="h-3.5 w-3.5 text-zinc-400" />
-                                    {{ customer.address }}
-                                </span>
-                            </td>
-                            <td
-                                v-if="isAdmin"
-                                class="px-6 py-4 text-right"
-                                @click.stop
-                            >
-                                <div
-                                    class="flex items-center justify-end gap-2"
-                                >
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        class="rounded-lg transition hover:bg-[#a3e635]/10 hover:text-[#a3e635]"
-                                        @click="openEditDialog(customer)"
-                                    >
-                                        <Edit2 class="h-4 w-4" />
-                                    </Button>
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        class="rounded-lg transition hover:bg-red-500/10 hover:text-red-500"
-                                        @click="openDeleteDialog(customer)"
-                                    >
-                                        <Trash2 class="h-4 w-4" />
-                                    </Button>
-                                </div>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        <!-- Add/Edit Customer Dialog -->
-        <Dialog v-model:open="isAddEditOpen">
-            <DialogContent
-                class="rounded-2xl border border-zinc-200 bg-white sm:max-w-md dark:border-zinc-800 dark:bg-zinc-950"
-            >
-                <DialogHeader>
-                    <DialogTitle>{{
-                        form.id
-                            ? 'Perbarui Data Pelanggan'
-                            : 'Pendaftaran Pelanggan Baru'
-                    }}</DialogTitle>
-                </DialogHeader>
-                <div class="space-y-4 py-2">
-                    <div class="space-y-1">
-                        <Label for="name" class="text-sm">Nama Lengkap</Label>
-                        <Input
-                            id="name"
-                            v-model="form.name"
-                            placeholder="Nama Pelanggan"
-                            class="rounded-xl border-zinc-200 focus-visible:ring-[#a3e635] dark:border-zinc-800"
-                        />
-                        <span
-                            v-if="formErrors.name"
-                            class="text-xs text-red-500"
-                            >{{ formErrors.name }}</span
-                        >
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-4">
-                        <div class="space-y-1">
-                            <Label for="email" class="text-sm"
-                                >Alamat Email</Label
-                            >
-                            <Input
-                                id="email"
-                                v-model="form.email"
-                                type="email"
-                                placeholder="email@domain.com"
-                                class="rounded-xl border-zinc-200 focus-visible:ring-[#a3e635] dark:border-zinc-800"
-                            />
-                            <span
-                                v-if="formErrors.email"
-                                class="text-xs text-red-500"
-                                >{{ formErrors.email }}</span
-                            >
-                        </div>
-                        <div class="space-y-1">
-                            <Label for="phone" class="text-sm"
-                                >No. Telepon (WhatsApp)</Label
-                            >
-                            <Input
-                                id="phone"
-                                v-model="form.phone"
-                                placeholder="08xxxxxxxxxx"
-                                class="rounded-xl border-zinc-200 focus-visible:ring-[#a3e635] dark:border-zinc-800"
-                            />
-                            <span
-                                v-if="formErrors.phone"
-                                class="text-xs text-red-500"
-                                >{{ formErrors.phone }}</span
-                            >
-                        </div>
-                    </div>
-
-                    <div class="space-y-1">
-                        <Label for="address" class="text-sm"
-                            >Alamat Lengkap</Label
-                        >
-                        <Input
-                            id="address"
-                            v-model="form.address"
-                            placeholder="Alamat rumah..."
-                            class="rounded-xl border-zinc-200 focus-visible:ring-[#a3e635] dark:border-zinc-800"
-                        />
-                        <span
-                            v-if="formErrors.address"
-                            class="text-xs text-red-500"
-                            >{{ formErrors.address }}</span
-                        >
-                    </div>
-                </div>
-                <DialogFooter class="mt-4 gap-2 sm:gap-0">
-                    <Button
-                        variant="outline"
-                        @click="isAddEditOpen = false"
-                        class="rounded-xl border-zinc-200 dark:border-zinc-800"
-                        >Batal</Button
-                    >
-                    <Button
-                        @click="handleSaveCustomer"
-                        class="rounded-xl bg-[#a3e635] font-semibold text-black hover:bg-[#8ecb2d]"
-                        >Simpan Data</Button
-                    >
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-
-        <!-- Delete Confirmation Dialog -->
-        <Dialog v-model:open="isDeleteOpen">
-            <DialogContent
-                class="rounded-2xl border border-zinc-200 bg-white sm:max-w-md dark:border-zinc-800 dark:bg-zinc-950"
-            >
-                <DialogHeader
-                    class="flex flex-col items-center gap-3 text-center"
-                >
-                    <div class="rounded-full bg-red-500/10 p-3 text-red-500">
-                        <ShieldAlert class="h-8 w-8" />
-                    </div>
-                    <DialogTitle class="text-lg font-bold"
-                        >Hapus Pelanggan?</DialogTitle
-                    >
-                    <p class="text-sm text-muted-foreground">
-                        Apakah Anda yakin ingin menghapus pelanggan
-                        <span
-                            class="font-bold text-zinc-900 dark:text-zinc-100"
-                            >{{ selectedCustomer?.name }}</span
-                        >? Aksi ini akan menghapus riwayat keanggotaan dan tidak
-                        dapat dibatalkan.
-                    </p>
-                </DialogHeader>
-                <DialogFooter class="mt-4 flex flex-row justify-center gap-3">
-                    <Button
-                        variant="outline"
-                        @click="isDeleteOpen = false"
-                        class="flex-1 rounded-xl border-zinc-200 dark:border-zinc-800"
-                        >Batal</Button
-                    >
-                    <Button
-                        variant="destructive"
-                        @click="handleDeleteCustomer"
-                        class="flex-1 rounded-xl bg-red-600 hover:bg-red-700"
-                        >Ya, Hapus</Button
-                    >
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-
-        <!-- Drawer Detail Drawer (Sheet) -->
-        <Sheet v-model:open="isDrawerOpen">
-            <SheetContent
-                class="flex h-full flex-col gap-6 overflow-y-auto border-l border-zinc-200 bg-white p-6 sm:max-w-lg dark:border-zinc-800 dark:bg-zinc-950"
-            >
-                <SheetHeader
-                    class="border-b border-zinc-100 pb-4 dark:border-zinc-800"
-                >
-                    <div class="flex items-center gap-4">
-                        <div
-                            class="flex h-12 w-12 items-center justify-center rounded-full border border-[#a3e635]/30 bg-[#a3e635]/15 text-lg font-extrabold text-[#a3e635]"
-                        >
-                            {{
-                                selectedCustomer?.name
-                                    .substring(0, 2)
-                                    .toUpperCase()
-                            }}
-                        </div>
-                        <div>
-                            <SheetTitle class="text-xl font-bold">{{
-                                selectedCustomer?.name
-                            }}</SheetTitle>
-                            <span class="text-xs text-muted-foreground"
-                                >ID Member: GYM-{{ selectedCustomer?.id }}</span
-                            >
-                        </div>
-                    </div>
-                </SheetHeader>
-
-                <!-- Profile Info Block -->
-                <div
-                    class="space-y-3 rounded-xl border border-zinc-100 bg-zinc-50 p-4 text-sm dark:border-zinc-800 dark:bg-zinc-950/40"
-                >
-                    <h4
-                        class="text-xs font-semibold tracking-wider text-zinc-900 uppercase dark:text-zinc-100"
-                    >
-                        Informasi Kontak
-                    </h4>
-                    <div class="mt-2 space-y-2 text-muted-foreground">
-                        <div class="flex items-center gap-2">
-                            <Mail class="h-4 w-4 text-zinc-400" />
-                            <span>{{ selectedCustomer?.email }}</span>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <Phone class="h-4 w-4 text-zinc-400" />
-                            <span>{{ selectedCustomer?.phone }}</span>
-                        </div>
-                        <div class="flex items-start gap-2">
-                            <MapPin class="mt-0.5 h-4 w-4 text-zinc-400" />
-                            <span>{{ selectedCustomer?.address }}</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Visits and Payments Tab panels -->
-                <div class="flex flex-1 flex-col gap-4">
-                    <!-- Visits Log -->
-                    <div class="flex flex-col gap-3">
-                        <div class="flex items-center gap-2">
-                            <Calendar class="h-4 w-4 text-[#a3e635]" />
-                            <h4 class="text-sm font-semibold">
-                                Riwayat Kunjungan (Terbaru)
-                            </h4>
-                        </div>
-                        <div v-if="isDrawerLoading" class="space-y-2">
-                            <div
-                                v-for="i in 2"
-                                :key="i"
-                                class="h-10 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-800"
-                            ></div>
-                        </div>
-                        <div
-                            v-else-if="currentCustomerVisits.length === 0"
-                            class="rounded-xl bg-zinc-50 p-4 text-center text-xs text-muted-foreground dark:bg-zinc-950/20"
-                        >
-                            Belum ada riwayat kunjungan.
-                        </div>
-                        <div
-                            v-else
-                            class="max-h-[160px] space-y-2 overflow-y-auto pr-1"
-                        >
-                            <div
-                                v-for="visit in currentCustomerVisits"
-                                :key="visit.id"
-                                class="flex items-center justify-between rounded-lg border border-zinc-100 bg-zinc-50/50 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-950/20"
-                            >
-                                <span class="text-muted-foreground">{{
-                                    formatDate(visit.check_in_time)
-                                }}</span>
-                                <span
-                                    class="font-medium text-zinc-700 dark:text-zinc-300"
-                                >
-                                    {{
-                                        visit.membership?.product?.name ||
-                                        'Harian / Visit'
-                                    }}
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Payments Log -->
-                    <div
-                        class="flex flex-col gap-3 border-t border-zinc-100 pt-4 dark:border-zinc-800"
-                    >
-                        <div class="flex items-center gap-2">
-                            <DollarSign class="h-4 w-4 text-[#a3e635]" />
-                            <h4 class="text-sm font-semibold">
-                                Riwayat Pembayaran
-                            </h4>
-                        </div>
-                        <div v-if="isDrawerLoading" class="space-y-2">
-                            <div
-                                v-for="i in 2"
-                                :key="i"
-                                class="h-12 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-800"
-                            ></div>
-                        </div>
-                        <div
-                            v-else-if="currentCustomerPayments.length === 0"
-                            class="rounded-xl bg-zinc-50 p-4 text-center text-xs text-muted-foreground dark:bg-zinc-950/20"
-                        >
-                            Belum ada riwayat transaksi.
-                        </div>
-                        <div
-                            v-else
-                            class="max-h-[200px] space-y-2 overflow-y-auto pr-1"
-                        >
-                            <div
-                                v-for="payment in currentCustomerPayments"
-                                :key="payment.id"
-                                class="flex items-center justify-between rounded-lg border border-zinc-100 bg-zinc-50/50 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-950/20"
-                            >
-                                <div class="flex flex-col gap-0.5">
-                                    <span
-                                        class="font-medium text-zinc-900 dark:text-zinc-200"
-                                        >{{ payment.invoice_number }}</span
-                                    >
-                                    <span
-                                        class="text-[10px] text-muted-foreground"
-                                        >{{ formatDate(payment.paid_at) }} - via
-                                        {{
-                                            payment.payment_method.toUpperCase()
-                                        }}</span
-                                    >
-                                </div>
-                                <div class="flex flex-col items-end gap-1">
-                                    <span
-                                        class="font-bold text-zinc-900 dark:text-zinc-100"
-                                        >{{
-                                            formatRupiah(payment.total_amount)
-                                        }}</span
-                                    >
-                                    <span
-                                        class="rounded px-1.5 py-0.5 text-[9px] font-semibold"
-                                        :class="
-                                            payment.status === 'paid'
-                                                ? 'border border-green-500/10 bg-green-500/10 text-green-500'
-                                                : 'border border-red-500/10 bg-red-500/10 text-red-500'
-                                        "
-                                    >
-                                        {{ payment.status.toUpperCase() }}
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </SheetContent>
-        </Sheet>
     </div>
+
+    <section class="nr-card overflow-hidden">
+        <table class="nr-table">
+            <thead>
+                <tr>
+                    <th>Pelanggan</th>
+                    <th>Telepon</th>
+                    <th>Paket</th>
+                    <th>Berlaku s/d</th>
+                    <th>Status</th>
+                    <th v-if="isAdmin">Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr v-for="customer in customers" :key="customer.id">
+                    <td>
+                        <button
+                            type="button"
+                            class="flex items-center gap-3 text-left"
+                            @click="openDetail(customer)"
+                        >
+                            <NrAvatar :name="customer.name" />
+                            <span class="flex flex-col">
+                                <span class="font-medium hover:underline">{{
+                                    customer.name
+                                }}</span>
+                                <span class="text-xs text-nr-muted">{{
+                                    customer.email ?? '—'
+                                }}</span>
+                            </span>
+                        </button>
+                    </td>
+                    <td>{{ customer.phone }}</td>
+                    <td>
+                        {{ customer.active_membership?.product?.name ?? '—' }}
+                    </td>
+                    <td>
+                        {{ formatDate(customer.active_membership?.end_date) }}
+                    </td>
+                    <td>
+                        <MembershipBadge
+                            :membership="customer.active_membership"
+                        />
+                    </td>
+                    <td v-if="isAdmin">
+                        <div class="flex gap-2">
+                            <button
+                                type="button"
+                                class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-nr-border hover:bg-nr-bg"
+                                :aria-label="`Edit ${customer.name}`"
+                                @click="openForm(customer)"
+                            >
+                                <Pencil class="h-4 w-4" />
+                            </button>
+                            <button
+                                type="button"
+                                class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-nr-border text-nr-danger hover:bg-nr-danger-soft"
+                                :aria-label="`Hapus ${customer.name}`"
+                                @click="askDelete(customer)"
+                            >
+                                <Trash2 class="h-4 w-4" />
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+        <NrEmpty
+            v-if="!loading && customers.length === 0"
+            message="Tidak ada pelanggan yang cocok."
+        />
+        <NrPagination
+            :page="meta.current_page"
+            :last-page="meta.last_page"
+            :total="meta.total"
+            :per-page="meta.per_page"
+            noun="pelanggan"
+            @change="(p) => ((filters.page = p), load())"
+        />
+    </section>
+
+    <NrModal v-model:open="formOpen">
+        <div class="flex flex-col gap-1">
+            <h2 class="nr-h2">
+                {{ editing ? 'Edit Pelanggan' : 'Tambah Pelanggan' }}
+            </h2>
+            <p class="text-sm text-nr-muted">
+                {{
+                    editing
+                        ? 'Perbarui data pelanggan. Hanya Admin yang dapat mengubah data.'
+                        : 'Data pelanggan baru. Keanggotaan dibuat saat pembayaran di menu Presensi.'
+                }}
+            </p>
+        </div>
+        <form class="flex flex-col gap-4" @submit.prevent="save">
+            <NrField
+                v-model="form.name"
+                label="Nama lengkap"
+                placeholder="Contoh: Andi Setiawan"
+                :icon="UserRound"
+                :error="errors.name"
+                required
+            />
+            <div class="grid grid-cols-2 gap-4">
+                <NrField
+                    v-model="form.phone"
+                    label="Nomor telepon"
+                    placeholder="08xx-xxxx-xxxx"
+                    :icon="Phone"
+                    :error="errors.phone"
+                    required
+                />
+                <NrField
+                    v-model="form.email"
+                    label="Email (opsional)"
+                    type="email"
+                    placeholder="nama@email.com"
+                    :icon="Mail"
+                    :error="errors.email"
+                />
+            </div>
+            <div class="flex justify-end gap-3">
+                <NrButton variant="outline" @click="formOpen = false"
+                    >Batal</NrButton
+                >
+                <NrButton type="submit" :loading="saving">{{
+                    editing ? 'Simpan Perubahan' : 'Simpan Pelanggan'
+                }}</NrButton>
+            </div>
+        </form>
+    </NrModal>
+
+    <NrConfirm
+        v-model:open="deleteOpen"
+        :icon="Trash2"
+        title="Hapus pelanggan?"
+        :message="`Data ${deleting?.name ?? ''} akan dihapus dari daftar. Riwayat transaksi dan kunjungannya tetap tersimpan.`"
+        confirm-label="Hapus Pelanggan"
+        :loading="removing"
+        @confirm="remove"
+    />
+
+    <NrModal v-model:open="detailOpen" :width="640">
+        <div v-if="detail" class="flex items-center gap-4">
+            <NrAvatar :name="detail.name" :size="56" tone="pastel" />
+            <div class="flex flex-1 flex-col">
+                <h2 class="nr-h2">{{ detail.name }}</h2>
+                <span class="text-sm text-nr-muted"
+                    >{{ detail.email ?? '—' }} · {{ detail.phone }}</span
+                >
+            </div>
+            <MembershipBadge :membership="detail.active_membership" />
+        </div>
+        <div class="grid grid-cols-2 gap-5">
+            <div class="flex flex-col gap-2">
+                <h3 class="nr-h3">Transaksi terakhir</h3>
+                <p
+                    v-if="history.payments.length === 0"
+                    class="text-sm text-nr-muted"
+                >
+                    Belum ada transaksi.
+                </p>
+                <div
+                    v-for="p in history.payments"
+                    :key="p.id"
+                    class="flex justify-between gap-2 rounded-xl bg-nr-bg p-3 text-sm"
+                >
+                    <span class="flex flex-col">
+                        <span class="font-medium">{{ p.invoice_number }}</span>
+                        <span class="text-xs text-nr-muted"
+                            >{{ formatDateTime(p.paid_at) }} ·
+                            {{ paymentMethodLabel[p.payment_method] }}</span
+                        >
+                    </span>
+                    <span class="flex flex-col items-end gap-1">
+                        {{ rupiah(p.total_amount) }}
+                        <NrBadge v-if="p.status === 'cancelled'" tone="danger"
+                            >Dibatalkan</NrBadge
+                        >
+                    </span>
+                </div>
+            </div>
+            <div class="flex flex-col gap-2">
+                <h3 class="nr-h3">Kunjungan terakhir</h3>
+                <p
+                    v-if="history.visits.length === 0"
+                    class="text-sm text-nr-muted"
+                >
+                    Belum ada kunjungan.
+                </p>
+                <div
+                    v-for="v in history.visits"
+                    :key="v.id"
+                    class="flex justify-between rounded-xl bg-nr-bg p-3 text-sm"
+                >
+                    <span>{{ formatDateTime(v.check_in_time) }}</span>
+                    <span class="text-nr-muted">{{
+                        v.membership?.product?.name
+                    }}</span>
+                </div>
+            </div>
+        </div>
+    </NrModal>
 </template>

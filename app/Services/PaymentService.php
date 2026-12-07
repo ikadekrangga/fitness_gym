@@ -13,7 +13,9 @@ use App\Models\Product;
 use App\Models\User;
 use App\Models\VoucherClaim;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\LazyCollection;
 
 class PaymentService
 {
@@ -185,7 +187,35 @@ class PaymentService
      */
     public function paginate(array $filters, int $perPage): LengthAwarePaginator
     {
-        $query = Payment::query()->with(['customer', 'items.product', 'cashier']);
+        return $this->filtered($filters)
+            ->with(['customer', 'items.product', 'cashier'])
+            ->orderByDesc('paid_at')
+            ->orderByDesc('id')
+            ->paginate($perPage);
+    }
+
+    /** Totals for the summary cards of the Riwayat Transaksi page. */
+    public function summary(array $filters): array
+    {
+        $filters = array_diff_key($filters, ['status' => true]);
+
+        return [
+            'count' => $this->filtered($filters)->count(),
+            'revenue' => (float) $this->filtered($filters)->where('status', PaymentStatus::Paid)->sum('total_amount'),
+            'cancelled' => $this->filtered($filters)->where('status', PaymentStatus::Cancelled)->count(),
+        ];
+    }
+
+    /** @return LazyCollection<int, Payment> */
+    public function forExport(array $filters): LazyCollection
+    {
+        return $this->filtered($filters)->with(['customer', 'items.product', 'cashier'])->orderBy('paid_at')->lazy();
+    }
+
+    /** @return Builder<Payment> */
+    private function filtered(array $filters): Builder
+    {
+        $query = Payment::query();
 
         match ($filters['period'] ?? null) {
             'today' => $query->whereDate('paid_at', today()),
@@ -207,10 +237,7 @@ class PaymentService
             ->when($filters['customer_id'] ?? null, fn ($q, $id) => $q->where('customer_id', $id))
             ->when($filters['search'] ?? null, fn ($q, $search) => $q->where(fn ($inner) => $inner
                 ->whereLike('invoice_number', "%{$search}%")
-                ->orWhereHas('customer', fn ($c) => $c->withTrashed()->whereLike('name', "%{$search}%"))))
-            ->orderByDesc('paid_at')
-            ->orderByDesc('id')
-            ->paginate($perPage);
+                ->orWhereHas('customer', fn ($c) => $c->withTrashed()->whereLike('name', "%{$search}%"))));
     }
 
     public function revenueOn(\DateTimeInterface $date): float

@@ -1,138 +1,110 @@
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
-import InputError from '@/components/InputError.vue';
-import PasswordInput from '@/components/PasswordInput.vue';
-import TextLink from '@/components/TextLink.vue';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
+import { Form, Link } from '@inertiajs/vue3';
+import { ArrowRight, Lock, Mail, Phone, UserRound } from 'lucide-vue-next';
+import NrButton from '@/components/nr/NrButton.vue';
+import NrField from '@/components/nr/NrField.vue';
 import { login } from '@/routes';
 import { store } from '@/routes/register';
 
 defineOptions({
     layout: {
-        title: 'Daftar sebagai Member',
+        title: 'Daftar sebagai member',
         description:
-            'Buat akun untuk melihat masa aktif, riwayat kunjungan, dan klaim voucher promo. Akun staf dibuat oleh admin.',
+            'Buat akun untuk melihat masa aktif, riwayat kunjungan, dan klaim voucher promo.',
     },
 });
 </script>
 
 <template>
-    <Head title="Daftar Akun" />
-
     <Form
         v-bind="store.form()"
         :reset-on-success="['password', 'password_confirmation']"
         v-slot="{ errors, processing }"
-        class="flex flex-col gap-5 text-sm"
+        class="flex flex-col gap-4"
     >
-        <div class="grid gap-5">
-            <!-- Full Name -->
-            <div class="grid gap-2">
-                <Label for="name" class="text-zinc-300">Nama Lengkap</Label>
-                <Input
-                    id="name"
-                    type="text"
-                    required
-                    autofocus
-                    :tabindex="1"
-                    autocomplete="name"
-                    name="name"
-                    placeholder="Nama Lengkap Staf/Admin"
-                    class="rounded-xl border-zinc-800 bg-zinc-950/80 text-zinc-100 transition placeholder:text-zinc-600 focus-visible:ring-[#a3e635]"
-                />
-                <InputError :message="errors.name" />
-            </div>
-
-            <!-- Email Address -->
-            <div class="grid gap-2">
-                <Label for="email" class="text-zinc-300">Alamat Email</Label>
-                <Input
-                    id="email"
-                    type="email"
-                    required
-                    :tabindex="2"
-                    autocomplete="email"
-                    name="email"
-                    placeholder="email@example.com"
-                    class="rounded-xl border-zinc-800 bg-zinc-950/80 text-zinc-100 transition placeholder:text-zinc-600 focus-visible:ring-[#a3e635]"
-                />
-                <InputError :message="errors.email" />
-            </div>
-
-            <!-- Phone -->
-            <div class="grid gap-2">
-                <Label for="phone" class="text-zinc-300">Nomor Telepon</Label>
-                <Input
-                    id="phone"
-                    type="tel"
-                    required
-                    :tabindex="2"
-                    autocomplete="tel"
-                    name="phone"
-                    placeholder="08xx-xxxx-xxxx"
-                    class="rounded-xl border-zinc-800 bg-zinc-950/80 text-zinc-100 transition placeholder:text-zinc-600 focus-visible:ring-[#a3e635]"
-                />
-                <InputError :message="errors.phone" />
-            </div>
-
-            <!-- Password -->
-            <div class="grid gap-2">
-                <Label for="password" class="text-zinc-300">Kata Sandi</Label>
-                <PasswordInput
-                    id="password"
-                    required
-                    :tabindex="3"
-                    autocomplete="new-password"
-                    name="password"
-                    placeholder="Minimal 8 karakter"
-                    class="rounded-xl border-zinc-800 bg-zinc-950/80 text-zinc-100 transition placeholder:text-zinc-600 focus-visible:ring-[#a3e635]"
-                />
-                <InputError :message="errors.password" />
-            </div>
-
-            <!-- Confirm Password -->
-            <div class="grid gap-2">
-                <Label for="password_confirmation" class="text-zinc-300"
-                    >Konfirmasi Kata Sandi</Label
-                >
-                <PasswordInput
-                    id="password_confirmation"
-                    required
-                    :tabindex="4"
-                    autocomplete="new-password"
-                    name="password_confirmation"
-                    placeholder="Ulangi kata sandi"
-                    class="rounded-xl border-zinc-800 bg-zinc-950/80 text-zinc-100 transition placeholder:text-zinc-600 focus-visible:ring-[#a3e635]"
-                />
-                <InputError :message="errors.password_confirmation" />
-            </div>
-
-            <!-- Submit button -->
-            <Button
-                type="submit"
-                class="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#a3e635] py-5 font-bold text-black shadow-[0_0_15px_rgba(163,230,53,0.15)] transition hover:bg-[#8ecb2d] disabled:opacity-50"
-                tabindex="5"
-                :disabled="processing"
-                data-test="register-user-button"
-            >
-                <Spinner v-if="processing" />
-                Buat Akun Baru
-            </Button>
+        <NrField
+            id="name"
+            label="Nama lengkap"
+            name="name"
+            required
+            autofocus
+            autocomplete="name"
+            placeholder="Contoh: Andi Setiawan"
+            :icon="UserRound"
+            :error="errors.name"
+        />
+        <NrField
+            id="phone"
+            label="Nomor telepon"
+            type="tel"
+            name="phone"
+            required
+            autocomplete="tel"
+            placeholder="08xx-xxxx-xxxx"
+            :icon="Phone"
+            :error="errors.phone"
+        />
+        <NrField
+            id="email"
+            label="Email"
+            type="email"
+            name="email"
+            required
+            autocomplete="email"
+            placeholder="nama@email.com"
+            :icon="Mail"
+            :error="errors.email"
+        />
+        <div class="grid grid-cols-2 gap-3">
+            <NrField
+                id="password"
+                label="Kata sandi"
+                type="password"
+                name="password"
+                required
+                autocomplete="new-password"
+                placeholder="Minimal 8 karakter"
+                :icon="Lock"
+                :error="errors.password"
+            />
+            <NrField
+                id="password_confirmation"
+                label="Ulangi kata sandi"
+                type="password"
+                name="password_confirmation"
+                required
+                autocomplete="new-password"
+                placeholder="••••••••"
+                :icon="Lock"
+                :error="errors.password_confirmation"
+            />
         </div>
+        <label class="flex items-center gap-2 text-sm text-nr-ink">
+            <input
+                type="checkbox"
+                required
+                class="h-4 w-4 rounded accent-nr-ink"
+            />
+            Saya menyetujui syarat &amp; ketentuan NR Gym
+        </label>
 
-        <!-- Redirect to Login -->
-        <div class="text-center text-xs text-zinc-400">
-            Sudah memiliki akun?
-            <TextLink
-                :href="login()"
-                class="ml-1 font-semibold text-[#a3e635] hover:underline"
-                :tabindex="6"
-            >
-                Masuk ke Sistem
-            </TextLink>
-        </div>
+        <NrButton
+            type="submit"
+            block
+            :loading="processing"
+            data-test="register-user-button"
+        >
+            <ArrowRight class="h-4 w-4" /> Buat Akun
+        </NrButton>
     </Form>
+
+    <div class="flex items-center gap-3 text-xs text-nr-subtle">
+        <span class="h-px flex-1 bg-nr-border" /> atau
+        <span class="h-px flex-1 bg-nr-border" />
+    </div>
+    <Link :href="login()">
+        <NrButton variant="outline" block
+            ><UserRound class="h-4 w-4" /> Sudah punya akun? Masuk</NrButton
+        >
+    </Link>
 </template>
