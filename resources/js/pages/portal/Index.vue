@@ -1,19 +1,15 @@
 <script setup lang="ts">
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { CalendarDays, Clock, ReceiptText, Tag } from 'lucide-vue-next';
+import { CalendarDays, Tag } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 import NrBadge from '@/components/nr/NrBadge.vue';
 import NrButton from '@/components/nr/NrButton.vue';
 import NrEmpty from '@/components/nr/NrEmpty.vue';
+import PaymentList from '@/components/portal/PaymentList.vue';
 import RenewModal from '@/components/portal/RenewModal.vue';
+import VisitList from '@/components/portal/VisitList.vue';
 import { useApi } from '@/composables/useApi';
-import {
-    formatDate,
-    formatDateTime,
-    formatTime,
-    paymentMethodLabel,
-    rupiah,
-} from '@/lib/format';
+import { formatDate, formatDateTime, rupiah } from '@/lib/format';
 import type { User } from '@/types';
 import type {
     Customer,
@@ -237,82 +233,28 @@ onMounted(async () => {
         </div>
     </section>
 
-    <section id="riwayat" class="grid scroll-mt-6 grid-cols-2 gap-5">
+    <section class="grid grid-cols-2 gap-5">
         <div class="nr-card flex flex-col gap-2 p-6">
-            <h2 class="nr-h2 mb-2">Riwayat Kunjungan</h2>
-            <NrEmpty
-                v-if="visits.length === 0"
-                message="Belum ada kunjungan."
-            />
-            <div
-                v-for="(visit, index) in visits.slice(0, 5)"
-                :key="visit.id"
-                :class="[
-                    'flex items-center gap-3 py-2.5',
-                    index > 0 && 'border-t border-nr-border',
-                ]"
-            >
-                <span
-                    class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-nr-green-100 text-nr-green-700"
-                    ><Clock class="h-4 w-4"
-                /></span>
-                <span class="flex flex-1 flex-col">
-                    <span class="text-sm font-medium">{{
-                        new Date(visit.check_in_time).toLocaleDateString(
-                            'id-ID',
-                            {
-                                weekday: 'long',
-                                day: 'numeric',
-                                month: 'short',
-                                year: 'numeric',
-                            },
-                        )
-                    }}</span>
-                    <span class="text-xs text-nr-muted"
-                        >Masuk {{ formatTime(visit.check_in_time) }} · dicatat
-                        {{ visit.recorded_by ?? 'petugas' }}</span
-                    >
-                </span>
-                <NrBadge>Hadir</NrBadge>
-            </div>
-        </div>
-        <div class="nr-card flex flex-col gap-2 p-6">
-            <h2 class="nr-h2 mb-2">Riwayat Transaksi</h2>
-            <NrEmpty
-                v-if="payments.length === 0"
-                message="Belum ada transaksi."
-            />
-            <div
-                v-for="(payment, index) in payments.slice(0, 5)"
-                :key="payment.id"
-                :class="[
-                    'flex items-center gap-3 py-2.5',
-                    index > 0 && 'border-t border-nr-border',
-                ]"
-            >
-                <span
-                    class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-nr-green-100 text-nr-green-700"
-                    ><ReceiptText class="h-4 w-4"
-                /></span>
-                <span class="flex flex-1 flex-col">
-                    <span class="text-sm font-medium">{{
-                        payment.items?.map((i) => i.product?.name).join(', ')
-                    }}</span>
-                    <span class="text-xs text-nr-muted"
-                        >{{ payment.invoice_number }} ·
-                        {{ paymentMethodLabel[payment.payment_method] }}</span
-                    >
-                </span>
-                <span class="text-sm font-semibold">{{
-                    rupiah(payment.total_amount)
-                }}</span>
-                <NrBadge
-                    :tone="payment.status === 'paid' ? 'success' : 'danger'"
-                    >{{
-                        payment.status === 'paid' ? 'Lunas' : 'Dibatalkan'
-                    }}</NrBadge
+            <div class="mb-2 flex items-center justify-between">
+                <h2 class="nr-h2">Riwayat Kunjungan</h2>
+                <Link
+                    href="/portal/history?tab=visits"
+                    class="text-sm font-medium text-nr-green-700"
+                    >Lihat semua</Link
                 >
             </div>
+            <VisitList :visits="visits.slice(0, 5)" />
+        </div>
+        <div class="nr-card flex flex-col gap-2 p-6">
+            <div class="mb-2 flex items-center justify-between">
+                <h2 class="nr-h2">Riwayat Transaksi</h2>
+                <Link
+                    href="/portal/history?tab=payments"
+                    class="text-sm font-medium text-nr-green-700"
+                    >Lihat semua</Link
+                >
+            </div>
+            <PaymentList :payments="payments.slice(0, 5)" />
         </div>
     </section>
 

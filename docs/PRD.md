@@ -124,7 +124,8 @@ Model "voucher TikTok": kuota terbatas, siapa cepat dia dapat.
 - Seed: `WHEY20` (20% Whey 1kg, kuota 20), `MEMBER10` (10% Paket Bulanan, kuota 50), `MINERAL15` (15% Air Mineral 600ml, kuota 30).
 
 ### 4.9 Portal member (P1)
-- **Beranda**: membership berjalan, "aktif sampai" (termasuk perpanjangan antre), riwayat kunjungan & transaksi, tombol Perpanjang (menampilkan paket; pembayaran tetap di kasir).
+- **Beranda**: membership berjalan, "aktif sampai" (termasuk perpanjangan antre), 5 kunjungan & transaksi terakhir, tombol Perpanjang (menampilkan paket; pembayaran tetap di kasir).
+- **Riwayat** (`/portal/history`): seluruh kunjungan dan transaksi milik member, dipisah per tab (`?tab=visits|payments`) dan dipaginasi.
 - **Promo**: daftar voucher yang bisa diklaim beserta sisa kuota.
 - **Voucher Saya**: tab aktif / terpakai / kedaluwarsa.
 - **Profil**: ubah nama, email, HP, alamat (tersinkron ke data pelanggan).
@@ -132,7 +133,8 @@ Model "voucher TikTok": kuota terbatas, siapa cepat dia dapat.
 ### 4.10 Pengaturan & akun staf (P1)
 - Admin: daftar, tambah, ubah peran, nonaktifkan akun admin/staf.
 - Pengaman: tidak bisa menonaktifkan/menurunkan diri sendiri; minimal satu admin aktif.
-- Semua pengguna: profil, kata sandi, 2FA, tampilan.
+- Semua pengguna: profil, kata sandi, 2FA.
+- Tampilan hanya mode terang: token desain `--color-nr-*` tidak punya varian gelap, jadi preferensi gelap dari sistem atau cookie diabaikan.
 
 ### 4.11 Notifikasi & tugas terjadwal (P1)
 - Lonceng notifikasi (admin & staf): stok menipis, membership segera berakhir.

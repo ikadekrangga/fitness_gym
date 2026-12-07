@@ -41,7 +41,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
                     role="dialog"
                     aria-modal="true"
                     :class="[
-                        'flex w-full flex-col gap-5 rounded-3xl bg-nr-surface p-7 shadow-[0_16px_40px_rgba(0,0,0,0.12)]',
+                        'flex w-full flex-col gap-5 rounded-3xl bg-nr-surface p-7 text-nr-ink shadow-[0_16px_40px_rgba(0,0,0,0.12)]',
                         props.center && 'items-center text-center',
                     ]"
                     :style="{ maxWidth: `${props.width}px` }"

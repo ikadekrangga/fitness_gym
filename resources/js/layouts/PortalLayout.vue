@@ -13,7 +13,7 @@ const { isCurrentUrl } = useCurrentUrl();
 
 const menu = [
     { label: 'Beranda', href: '/portal' },
-    { label: 'Riwayat', href: '/portal#riwayat' },
+    { label: 'Riwayat', href: '/portal/history' },
     { label: 'Promo', href: '/portal/promo' },
     { label: 'Profil', href: '/portal/profile' },
 ];
@@ -38,11 +38,10 @@ const active = (href: string) =>
                         :href="item.href"
                         :class="[
                             'rounded-full px-4 py-2 text-sm transition',
-                            item.label !== 'Riwayat' && active(item.href)
+                            active(item.href)
                                 ? 'bg-nr-green-100 font-medium text-nr-ink'
                                 : 'text-nr-muted hover:text-nr-ink',
                         ]"
-                        :preserve-scroll="item.label === 'Riwayat'"
                     >
                         {{ item.label }}
                     </Link>

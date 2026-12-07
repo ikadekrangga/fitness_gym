@@ -198,7 +198,7 @@
 
 @layer components {
     .nr-card {
-        @apply rounded-2xl border border-nr-border bg-nr-surface;
+        @apply rounded-2xl border border-nr-border bg-nr-surface text-nr-ink;
     }
 
     .nr-h1 {
