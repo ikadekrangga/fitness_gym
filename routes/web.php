@@ -19,6 +19,7 @@ Route::middleware(['auth', 'verified', 'role:admin,staff'])->group(function () {
 // Member portal.
 Route::middleware(['auth', 'role:customer'])->prefix('portal')->group(function () {
     Route::inertia('/', 'portal/Index')->name('portal');
+    Route::inertia('history', 'portal/History')->name('portal.history');
     Route::inertia('promo', 'portal/Promo')->name('portal.promo');
     Route::inertia('vouchers', 'portal/Vouchers')->name('portal.vouchers');
     Route::inertia('profile', 'portal/Profile')->name('portal.profile');
